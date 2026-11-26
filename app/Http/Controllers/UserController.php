@@ -11,7 +11,7 @@ class UserController extends Controller
 {
     public function index(Request $request)
     {
-        $query = User::query();
+        $query = User::query()->whereNotIn('role', ['ketua', 'admin']);
 
         if ($request->filled('cari')) {
             $cari = $request->cari;
@@ -39,7 +39,7 @@ class UserController extends Controller
     {
         $request->validate([
             'username' => 'required|string|max:50|unique:users,username',
-            'role'     => 'required|in:admin,ketua,pengurus,petugas',
+            'role'     => 'required|in:pengurus,petugas',
             'password' => 'required|string|min:6|confirmed',
         ], [
             'username.required'  => 'Username wajib diisi.',

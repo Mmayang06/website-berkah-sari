@@ -82,17 +82,24 @@ class LaporanController extends Controller
                 DB::raw("SUM(CASE WHEN MONTH(s.tanggal) = {$m2} THEN ds.total ELSE 0 END) as vol_2"),
                 DB::raw("SUM(CASE WHEN MONTH(s.tanggal) = {$m3} THEN ds.total ELSE 0 END) as vol_3"),
                 DB::raw('SUM(ds.harga_total) as total_nilai'),
-                DB::raw('SUM(ds.total) as total_berat')
+                DB::raw('SUM(ds.total) as total_berat'),
+                DB::raw('ROUND(fn_potongan_operasional(SUM(ds.harga_total)), 0) as potongan_ops')
             )
             ->groupBy('d.id_donatur', 'd.nama_donatur', 'l.nama_lingkungan')
             ->orderBy('d.nama_donatur', 'asc')
             ->get();
 
+            foreach ($items as $item) {
+                $item->dana_bersih = max(0, (float) $item->total_nilai - (float) $item->potongan_ops);
+            }
+
             $totalBerat = $items->sum('total_berat');
             $totalNilai = $items->sum('total_nilai');
+            $potonganOperasional = (float) $items->sum('potongan_ops');
+            $totalDanaBersih = (float) $items->sum('dana_bersih');
             $totalDonatur = $items->count();
 
-            return compact('items', 'totalBerat', 'totalNilai', 'totalDonatur');
+            return compact('items', 'totalBerat', 'totalNilai', 'potonganOperasional', 'totalDanaBersih', 'totalDonatur');
         } else {
             $bulan = $params['bulan'];
 
@@ -119,6 +126,7 @@ class LaporanController extends Controller
                 'k.jenis as jenis_sampah',
                 'ds.total as berat',
                 'ds.harga_total as total_nilai',
+                DB::raw('ROUND(fn_potongan_operasional(ds.harga_total), 0) as potongan_ops'),
                 'ds.id_penyetoran',
                 'p.nama_pengepul as nama_mitra'
             )
@@ -126,11 +134,19 @@ class LaporanController extends Controller
             ->orderBy('s.id_setoran', 'desc')
             ->get();
 
+            foreach ($items as $item) {
+                $item->dana_bersih = ($item->id_penyetoran && $item->total_nilai > 0)
+                    ? max(0, (float) $item->total_nilai - (float) $item->potongan_ops)
+                    : 0;
+            }
+
             $totalBerat = $items->sum('berat');
             $totalNilai = $items->sum('total_nilai');
+            $potonganOperasional = (float) $items->sum('potongan_ops');
+            $totalDanaBersih = (float) $items->sum('dana_bersih');
             $totalDonatur = $items->pluck('nama_donatur')->unique()->count();
 
-            return compact('items', 'totalBerat', 'totalNilai', 'totalDonatur');
+            return compact('items', 'totalBerat', 'totalNilai', 'potonganOperasional', 'totalDanaBersih', 'totalDonatur');
         }
     }
 
@@ -263,7 +279,8 @@ class LaporanController extends Controller
     private function buildSetoranExportRows(string $title, string $unitHeader, array $params, array $data): array
     {
         $isTriwulan = $params['tipe'] === 'triwulan';
-        $colCount = ($isTriwulan || $unitHeader === 'Berat (kg)') ? 7 : 6;
+        $includeJenis = $unitHeader === 'Berat (kg)';
+        $colCount = $isTriwulan ? ($includeJenis ? 8 : 7) : ($includeJenis ? 8 : 6);
         $rows = [
             [['v' => $title, 's' => Xlsx::STYLE_TITLE, 'colspan' => $colCount]],
             [['v' => 'Periode: ' . $params['labelPeriode'], 's' => Xlsx::STYLE_SUBTITLE, 'colspan' => $colCount]],
@@ -271,7 +288,7 @@ class LaporanController extends Controller
         ];
 
         if ($isTriwulan) {
-            $rows[] = [
+            $headerRow = [
                 ['v' => 'No', 's' => Xlsx::STYLE_HEADER],
                 ['v' => 'Nama Donatur', 's' => Xlsx::STYLE_HEADER],
                 ['v' => 'Lingkungan', 's' => Xlsx::STYLE_HEADER],
@@ -281,9 +298,14 @@ class LaporanController extends Controller
                 ['v' => 'Jumlah Total (Rp)', 's' => Xlsx::STYLE_HEADER],
             ];
             $widths = [6, 26, 22, 18, 18, 18, 20];
+            if ($includeJenis) {
+                $headerRow[] = ['v' => 'Dana Bersih Lingkungan (Rp)', 's' => Xlsx::STYLE_HEADER];
+                $widths[] = 24;
+            }
+            $rows[] = $headerRow;
 
             foreach ($data['items'] as $i => $row) {
-                $rows[] = [
+                $r = [
                     ['v' => $i + 1, 's' => Xlsx::STYLE_TEXT_CENTER],
                     ['v' => $row->nama_donatur, 's' => Xlsx::STYLE_TEXT_LEFT],
                     ['v' => $row->nama_lingkungan, 's' => Xlsx::STYLE_TEXT_LEFT],
@@ -292,24 +314,31 @@ class LaporanController extends Controller
                     ['v' => (float) $row->bulan_3, 's' => Xlsx::STYLE_INT_RIGHT],
                     ['v' => (float) $row->total_nilai, 's' => Xlsx::STYLE_INT_BOLD_RIGHT],
                 ];
+                if ($includeJenis) {
+                    $r[] = ['v' => (float) $row->dana_bersih, 's' => Xlsx::STYLE_INT_BOLD_RIGHT];
+                }
+                $rows[] = $r;
             }
 
             if (count($data['items']) === 0) {
-                $rows[] = [['v' => 'Tidak ada data untuk periode ini', 's' => Xlsx::STYLE_TEXT_CENTER, 'colspan' => 7]];
+                $rows[] = [['v' => 'Tidak ada data untuk periode ini', 's' => Xlsx::STYLE_TEXT_CENTER, 'colspan' => $colCount]];
             } else {
-                $rows[] = [
+                $totalRow = [
                     ['v' => 'TOTAL', 's' => Xlsx::STYLE_TOTAL_CENTER, 'colspan' => 3],
                     ['v' => (float) $data['items']->sum('bulan_1'), 's' => Xlsx::STYLE_TOTAL_INT_RIGHT],
                     ['v' => (float) $data['items']->sum('bulan_2'), 's' => Xlsx::STYLE_TOTAL_INT_RIGHT],
                     ['v' => (float) $data['items']->sum('bulan_3'), 's' => Xlsx::STYLE_TOTAL_INT_RIGHT],
                     ['v' => (float) $data['totalNilai'], 's' => Xlsx::STYLE_TOTAL_INT_RIGHT],
                 ];
+                if ($includeJenis) {
+                    $totalRow[] = ['v' => (float) $data['totalDanaBersih'], 's' => Xlsx::STYLE_TOTAL_INT_RIGHT];
+                }
+                $rows[] = $totalRow;
             }
 
             return [$rows, $widths];
         }
 
-        $includeJenis = $unitHeader === 'Berat (kg)';
         $headerRow = [
             ['v' => 'No', 's' => Xlsx::STYLE_HEADER],
             ['v' => 'Tanggal', 's' => Xlsx::STYLE_HEADER],
@@ -321,9 +350,12 @@ class LaporanController extends Controller
         }
         $headerRow[] = ['v' => $unitHeader, 's' => Xlsx::STYLE_HEADER];
         $headerRow[] = ['v' => 'Total Nilai (Rp)', 's' => Xlsx::STYLE_HEADER];
+        if ($includeJenis) {
+            $headerRow[] = ['v' => 'Dana Bersih Lingkungan (Rp)', 's' => Xlsx::STYLE_HEADER];
+        }
         $rows[] = $headerRow;
 
-        $widths = $includeJenis ? [6, 14, 24, 22, 18, 15, 18] : [6, 14, 26, 24, 16, 18];
+        $widths = $includeJenis ? [6, 14, 24, 22, 18, 15, 18, 24] : [6, 14, 26, 24, 16, 18];
 
         foreach ($data['items'] as $i => $row) {
             $r = [
@@ -337,17 +369,24 @@ class LaporanController extends Controller
             }
             $r[] = ['v' => (float) $row->berat, 's' => Xlsx::STYLE_DEC_RIGHT];
             $r[] = ['v' => (float) $row->total_nilai, 's' => Xlsx::STYLE_INT_RIGHT];
+            if ($includeJenis) {
+                $r[] = ['v' => (float) $row->dana_bersih, 's' => Xlsx::STYLE_INT_BOLD_RIGHT];
+            }
             $rows[] = $r;
         }
 
         if (count($data['items']) === 0) {
             $rows[] = [['v' => 'Tidak ada data untuk periode ini', 's' => Xlsx::STYLE_TEXT_CENTER, 'colspan' => $colCount]];
         } else {
-            $rows[] = [
+            $totalRow = [
                 ['v' => 'TOTAL', 's' => Xlsx::STYLE_TOTAL_CENTER, 'colspan' => $includeJenis ? 5 : 4],
                 ['v' => (float) $data['totalBerat'], 's' => Xlsx::STYLE_TOTAL_DEC_RIGHT],
                 ['v' => (float) $data['totalNilai'], 's' => Xlsx::STYLE_TOTAL_INT_RIGHT],
             ];
+            if ($includeJenis) {
+                $totalRow[] = ['v' => (float) $data['totalDanaBersih'], 's' => Xlsx::STYLE_TOTAL_INT_RIGHT];
+            }
+            $rows[] = $totalRow;
         }
 
         return [$rows, $widths];
@@ -566,7 +605,7 @@ class LaporanController extends Controller
             $tglTf = $item->updated_at ? date('Y-m-d', strtotime($item->updated_at)) : $tglAkhirBulan;
             $mutasi[] = [
                 'tanggal' => $tglTf,
-                'keterangan' => "Transfer Hasil Bank Sampah ke Lingkungan {$item->nama_lingkungan}",
+                'keterangan' => "Transfer Hasil Bank Sampah ke Lingkungan {$item->nama_lingkungan} (90% bersih)",
                 'kategori' => 'Transfer Lingkungan',
                 'masuk' => 0,
                 'keluar' => (float) $item->nominal,

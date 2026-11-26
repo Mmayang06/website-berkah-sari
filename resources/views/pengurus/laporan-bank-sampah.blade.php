@@ -29,18 +29,25 @@
 </div>
 
 <div class="row g-3 mb-4">
-    <div class="col-md-6">
+    <div class="col-md-4">
         <div class="summary-card">
             <div class="summary-label">Total Berat Sampah</div>
             <div class="summary-value">{{ number_format($totalBerat, 2, ',', '.') }}</div>
             <div class="summary-unit">Kilogram (kg)</div>
         </div>
     </div>
-    <div class="col-md-6">
+    <div class="col-md-4">
         <div class="summary-card">
-            <div class="summary-label">Total Nilai Rupiah</div>
+            <div class="summary-label">Total Nilai Rupiah (Kotor)</div>
             <div class="summary-value">Rp {{ number_format($totalNilai, 0, ',', '.') }}</div>
-            <div class="summary-unit">Rupiah</div>
+            <div class="summary-unit">Penjualan ke Induk (100%)</div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="summary-card">
+            <div class="summary-label">Dana Bersih Lingkungan (90%)</div>
+            <div class="summary-value text-success">Rp {{ number_format($totalDanaBersih, 0, ',', '.') }}</div>
+            <div class="summary-unit">Potongan 10% Operasional: Rp {{ number_format($potonganOperasional, 0, ',', '.') }}</div>
         </div>
     </div>
 </div>
@@ -131,6 +138,7 @@
                         <th>{{ $namaBulan[1] }} (Rp)</th>
                         <th>{{ $namaBulan[2] }} (Rp)</th>
                         <th>Jumlah Total</th>
+                        <th class="text-center">Dana Bersih Lingkungan (90%)</th>
                     </tr>
                 @else
                     <tr>
@@ -141,7 +149,8 @@
                         <th>Jenis Sampah</th>
                         <th>Berat (kg)</th>
                         <th>Bank Sampah Induk</th>
-                        <th>Total Nilai</th>
+                        <th class="text-nowrap">Total Nilai</th>
+                        <th class="text-center">Dana Bersih Lingkungan (90%)</th>
                     </tr>
                 @endif
             </thead>
@@ -152,10 +161,11 @@
                             <td>{{ $i + 1 }}</td>
                             <td class="fw-bold">{{ $row->nama_donatur }}</td>
                             <td>{{ $row->nama_lingkungan }}</td>
-                            <td>Rp {{ number_format($row->bulan_1, 0, ',', '.') }}</td>
-                            <td>Rp {{ number_format($row->bulan_2, 0, ',', '.') }}</td>
-                            <td>Rp {{ number_format($row->bulan_3, 0, ',', '.') }}</td>
-                            <td class="fw-bold text-success">Rp {{ number_format($row->total_nilai, 0, ',', '.') }}</td>
+                            <td class="text-nowrap">Rp {{ number_format($row->bulan_1, 0, ',', '.') }}</td>
+                            <td class="text-nowrap">Rp {{ number_format($row->bulan_2, 0, ',', '.') }}</td>
+                            <td class="text-nowrap">Rp {{ number_format($row->bulan_3, 0, ',', '.') }}</td>
+                            <td class="fw-bold text-nowrap">Rp {{ number_format($row->total_nilai, 0, ',', '.') }}</td>
+                            <td class="fw-bold text-success text-center text-nowrap">Rp {{ number_format($row->dana_bersih, 0, ',', '.') }}</td>
                         </tr>
                     @else
                         <tr>
@@ -164,7 +174,7 @@
                             <td class="fw-bold">{{ $row->nama_donatur }}</td>
                             <td>{{ $row->nama_lingkungan }}</td>
                             <td>{{ $row->jenis_sampah }}</td>
-                            <td>{{ number_format($row->berat, 2, ',', '.') }} kg</td>
+                            <td class="text-nowrap">{{ number_format($row->berat, 2, ',', '.') }} kg</td>
                             <td>
                                 @if($row->id_penyetoran && $row->nama_mitra)
                                     <span class="badge bg-success" style="font-weight: 500;">{{ $row->nama_mitra }}</span>
@@ -173,15 +183,17 @@
                                 @endif
                             </td>
                             @if($row->id_penyetoran && $row->total_nilai > 0)
-                                <td class="fw-bold text-success">Rp {{ number_format($row->total_nilai, 0, ',', '.') }}</td>
+                                <td class="fw-bold text-nowrap">Rp {{ number_format($row->total_nilai, 0, ',', '.') }}</td>
+                                <td class="fw-bold text-success text-center text-nowrap">Rp {{ number_format($row->dana_bersih, 0, ',', '.') }}</td>
                             @else
                                 <td class="text-muted">-</td>
+                                <td class="text-muted text-center">-</td>
                             @endif
                         </tr>
                     @endif
                 @empty
                     <tr>
-                        <td colspan="{{ $tipe === 'triwulan' ? '7' : '8' }}" class="empty-ph">
+                        <td colspan="{{ $tipe === 'triwulan' ? '8' : '9' }}" class="empty-ph">
                             <i class="fas fa-inbox d-block mb-2" style="font-size:1.8rem;opacity:.2;color:var(--primary)"></i>
                             Belum ada data setoran untuk periode ini.
                         </td>
@@ -193,17 +205,19 @@
                 @if($tipe === 'triwulan')
                     <tr>
                         <td colspan="3" class="text-center">TOTAL KESELURUHAN</td>
-                        <td>Rp {{ number_format($items->sum('bulan_1'), 0, ',', '.') }}</td>
-                        <td>Rp {{ number_format($items->sum('bulan_2'), 0, ',', '.') }}</td>
-                        <td>Rp {{ number_format($items->sum('bulan_3'), 0, ',', '.') }}</td>
-                        <td class="text-success">Rp {{ number_format($totalNilai, 0, ',', '.') }}</td>
+                        <td class="text-nowrap">Rp {{ number_format($items->sum('bulan_1'), 0, ',', '.') }}</td>
+                        <td class="text-nowrap">Rp {{ number_format($items->sum('bulan_2'), 0, ',', '.') }}</td>
+                        <td class="text-nowrap">Rp {{ number_format($items->sum('bulan_3'), 0, ',', '.') }}</td>
+                        <td class="text-nowrap">Rp {{ number_format($totalNilai, 0, ',', '.') }}</td>
+                        <td class="text-success text-center text-nowrap">Rp {{ number_format($totalDanaBersih, 0, ',', '.') }}</td>
                     </tr>
                 @else
                     <tr>
                         <td colspan="5" class="text-center">TOTAL KESELURUHAN</td>
-                        <td>{{ number_format($totalBerat, 2, ',', '.') }} kg</td>
+                        <td class="text-nowrap">{{ number_format($totalBerat, 2, ',', '.') }} kg</td>
                         <td></td>
-                        <td class="text-success">Rp {{ number_format($totalNilai, 0, ',', '.') }}</td>
+                        <td class="text-nowrap">Rp {{ number_format($totalNilai, 0, ',', '.') }}</td>
+                        <td class="text-success text-center text-nowrap">Rp {{ number_format($totalDanaBersih, 0, ',', '.') }}</td>
                     </tr>
                 @endif
             </tfoot>

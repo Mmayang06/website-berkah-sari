@@ -1,4 +1,4 @@
-﻿@extends('layouts.ketua')
+@extends('layouts.ketua')
 
 @section('title', 'Kelola User - Admin Silih Asih')
 @section('page-title', 'Kelola User')
@@ -50,7 +50,6 @@
                 <div class="d-flex gap-2">
                     <select class="form-select form-select-sm" name="role" id="filterRole" onchange="this.form.submit()" style="width:140px;">
                         <option value="">Semua Role</option>
-                        <option value="admin" {{ request('role') == 'admin' ? 'selected' : '' }}>Admin</option>
                         <option value="pengurus" {{ request('role') == 'pengurus' ? 'selected' : '' }}>Pengurus</option>
                         <option value="petugas" {{ request('role') == 'petugas' ? 'selected' : '' }}>Petugas Input</option>
                     </select>
@@ -191,72 +190,60 @@
 </div>
 
 
-<div class="modal fade" id="modalTambahUser" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-lg">
-        <div class="modal-content border-0" style="background:transparent; box-shadow:none;">
-            <div class="bg-light rounded p-4 p-sm-5 position-relative">
-
-                <button type="button" class="btn-close position-absolute" data-bs-dismiss="modal"
-                    style="top:16px; right:16px;"></button>
-
-                <h4 style="font-family:'Jost',sans-serif; font-weight:700; color:var(--dark); margin-bottom:1.5rem;">
-                    Tambah User Baru
-                </h4>
-
-                <form method="POST" action="{{ route('ketua.kelola-user.store') }}">
-                    @csrf
-                    <div class="row g-3">
-
-                        <div class="col-sm-6">
-                            <div class="form-floating">
-                                <input type="text" name="username" id="tambahUsername"
-                                    class="form-control bg-white border-0"
-                                    placeholder="Username"
-                                    value="{{ old('username') }}" required>
-                                <label for="tambahUsername">Username</label>
-                            </div>
-                        </div>
-
-
-                        <div class="col-sm-6">
-                            <div class="form-floating">
-                                <select name="role" id="tambahRole"
-                                    class="form-select bg-white border-0" required>
-                                    <option value="">Pilih Role...</option>
-                                    <option value="admin" {{ old('role') == 'admin' ? 'selected' : '' }}>Admin</option>
-                                    <option value="pengurus" {{ old('role') == 'pengurus' ? 'selected' : '' }}>Pengurus</option>
-                                    <option value="petugas" {{ old('role') == 'petugas' ? 'selected' : '' }}>Petugas Input</option>
-                                </select>
-                                <label for="tambahRole">Role</label>
-                            </div>
-                        </div>
-
-                        <div class="col-sm-6">
-                            <div class="form-floating">
-                                <input type="password" name="password" id="tambahPassword"
-                                    class="form-control bg-white border-0"
-                                    placeholder="Password" required>
-                                <label for="tambahPassword">Password</label>
-                            </div>
-                        </div>
-                        <div class="col-sm-6">
-                            <div class="form-floating">
-                                <input type="password" name="password_confirmation" id="tambahPasswordConf"
-                                    class="form-control bg-white border-0"
-                                    placeholder="Konfirmasi Password" required>
-                                <label for="tambahPasswordConf">Konfirmasi Password</label>
-                            </div>
-                        </div>
-
-                        <div class="col-12 text-center mt-4">
-                            <button type="submit" class="btn btn-primary py-3 px-4">
-                                Simpan User
-                            </button>
-                        </div>
-
-                    </div>
-                </form>
+<div class="modal fade" id="modalTambahUser" tabindex="-1" aria-labelledby="modalTambahUserLabel" aria-hidden="true" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 580px;">
+        <div class="modal-content modal-card-custom">
+            <div class="d-flex justify-content-between align-items-center mb-4 pb-3 border-bottom">
+                <h5 class="card-title mb-0 d-flex align-items-center gap-2" id="modalTambahUserLabel" style="font-family: 'Jost', sans-serif; font-size: 1.15rem; color: var(--dark); font-weight: 700;">
+                    <i class="fas fa-user-plus text-primary fs-5"></i>
+                    <span>Tambah User Baru</span>
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
+
+            <form method="POST" action="{{ route('ketua.kelola-user.store') }}">
+                @csrf
+
+                <div class="row g-3 mb-4">
+                    <div class="col-sm-6">
+                        <label for="tambahUsername" class="form-label-custom">Username <span class="text-danger">*</span></label>
+                        <input type="text" name="username" id="tambahUsername"
+                            class="form-control-custom"
+                            placeholder="Masukkan username"
+                            value="{{ old('username') }}" required>
+                    </div>
+
+                    <div class="col-sm-6">
+                        <label for="tambahRole" class="form-label-custom">Role <span class="text-danger">*</span></label>
+                        <select name="role" id="tambahRole" class="form-select-custom" required>
+                            <option value="">Pilih Role...</option>
+                            <option value="pengurus" {{ old('role') == 'pengurus' ? 'selected' : '' }}>Pengurus</option>
+                            <option value="petugas" {{ old('role') == 'petugas' ? 'selected' : '' }}>Petugas Input</option>
+                        </select>
+                    </div>
+
+                    <div class="col-sm-6">
+                        <label for="tambahPassword" class="form-label-custom">Password <span class="text-danger">*</span></label>
+                        <input type="password" name="password" id="tambahPassword"
+                            class="form-control-custom"
+                            placeholder="Masukkan password" required>
+                    </div>
+
+                    <div class="col-sm-6">
+                        <label for="tambahPasswordConf" class="form-label-custom">Konfirmasi Password <span class="text-danger">*</span></label>
+                        <input type="password" name="password_confirmation" id="tambahPasswordConf"
+                            class="form-control-custom"
+                            placeholder="Ulangi password" required>
+                    </div>
+                </div>
+
+                <div class="d-flex justify-content-end gap-2 pt-3 border-top">
+                    <button type="button" class="btn-custom btn-custom-light" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn-custom btn-custom-primary">
+                        <i class="fas fa-save me-1"></i> Simpan User
+                    </button>
+                </div>
+            </form>
         </div>
     </div>
 </div>
@@ -281,7 +268,6 @@
                     <div class="mb-3">
                         <label class="form-label small fw-bold">Role</label>
                         <select name="role" id="editRole" class="form-select form-select-sm" required>
-                            <option value="admin">Admin</option>
                             <option value="pengurus">Pengurus</option>
                             <option value="petugas">Petugas Input</option>
                         </select>
@@ -362,7 +348,7 @@
         }, 500);
     });
 
-    @if($errors->any() && old('name'))
+    @if($errors->any() && old('username'))
     window.addEventListener('DOMContentLoaded', function() {
         new bootstrap.Modal(document.getElementById('modalTambahUser')).show();
     });
