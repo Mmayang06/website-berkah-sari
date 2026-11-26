@@ -22,22 +22,26 @@
 <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
     <div>
         <h4 class="mb-1 fw-bold" style="color: var(--dark); font-family: 'Jost', sans-serif;">Penyetoran ke Bank Sampah Induk</h4>
-        <p class="text-muted mb-0 small">Catat penyaluran sampah ke mitra bank sampah induk</p>
+        <p class="text-muted mb-0 small">Klik baris setoran belum disetor untuk mencatat penyaluran ke mitra bank sampah induk</p>
     </div>
-    <button type="button" class="btn-add-primary" data-bs-toggle="modal" data-bs-target="#modalPenyetoran" id="btnBukaModalPenyetoran">
-        <i class="fas fa-plus"></i> Catat Penyetoran ke Induk
-    </button>
 </div>
 
 <div class="row g-3 mb-4">
-    <div class="col-sm-6 col-lg-4">
+    <div class="col-sm-6 col-lg-3">
+        <div class="summary-card">
+            <div class="summary-label">Belum Disetor</div>
+            <div class="summary-value text-warning">{{ number_format($totalBelumSetorKg, 2, ',', '.') }}</div>
+            <div class="summary-unit">{{ $jumlahBelumSetor }} item menunggu disalurkan</div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-lg-3">
         <div class="summary-card">
             <div class="summary-label">Total Penyetoran</div>
             <div class="summary-value">{{ $totalPenyetoran }}</div>
             <div class="summary-unit">Transaksi penyaluran</div>
         </div>
     </div>
-    <div class="col-sm-6 col-lg-4">
+    <div class="col-sm-6 col-lg-3">
         <div class="summary-card">
             <div class="summary-label">Sampah Disalurkan</div>
             <div class="summary-value text-primary">{{ number_format($totalSampahKg, 2, ',', '.') }}</div>
@@ -45,12 +49,54 @@
         </div>
     </div>
     
-    <div class="col-sm-6 col-lg-4">
+    <div class="col-sm-6 col-lg-3">
         <div class="summary-card">
             <div class="summary-label">Total Nilai Penjualan</div>
             <div class="summary-value text-success" style="font-size: 1.35rem;">Rp {{ number_format($totalPendapatan, 0, ',', '.') }}</div>
             <div class="summary-unit">Total pendapatan dari mitra</div>
         </div>
+    </div>
+</div>
+
+<div class="table-card-custom mb-4">
+    <div class="table-header-control">
+        <h6 class="tbl-title"><i class="fas fa-hourglass-half"></i> Setoran Belum Disetor ke Induk</h6>
+        <span class="badge bg-light text-dark border">{{ $jumlahBelumSetor }} item ({{ number_format($totalBelumSetorKg, 2, ',', '.') }} kg)</span>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table-custom">
+            <thead>
+                <tr>
+                    <th style="width: 40px;">No</th>
+                    <th>Tanggal</th>
+                    <th>Lingkungan</th>
+                    <th>Jenis Sampah</th>
+                    <th>Berat / Volume</th>
+                    <th class="text-center">Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                @forelse($setoranBelumSetor as $idx => $item)
+                    <tr class="row-belum-setor" data-detail-id="{{ $item->id_detail }}" style="cursor: pointer;" title="Klik untuk menyetorkan ke Bank Sampah Induk">
+                        <td>{{ $idx + 1 }}</td>
+                        <td>{{ \Carbon\Carbon::parse($item->tanggal)->format('d/m/Y') }}</td>
+                        <td class="fw-bold text-dark">{{ $item->nama_lingkungan }}</td>
+                        <td>{{ $item->jenis_sampah }}</td>
+                        <td class="fw-bold">{{ number_format($item->berat, 2, ',', '.') }} <small class="text-muted">{{ $item->satuan }}</small></td>
+                        <td class="text-center">
+                            <span class="badge bg-light text-muted border" style="font-size: 0.75rem; font-weight: 500;">Belum disetor</span>
+                        </td>
+                    </tr>
+                @empty
+                    <tr>
+                        <td colspan="6" class="text-center py-4 text-muted">
+                            Semua setoran sudah disetor ke Bank Sampah Induk.
+                        </td>
+                    </tr>
+                @endforelse
+            </tbody>
+        </table>
     </div>
 </div>
 
@@ -89,13 +135,19 @@
                         <td class="fw-bold text-success">Rp {{ number_format($row->total_pendapatan, 0, ',', '.') }}</td>
                         <td>{{ $row->catatan ?: '-' }}</td>
                         <td class="text-center">
-                            <form method="POST" action="{{ route(request()->is('ketua*') ? 'ketua.penyetoran.destroy' : 'pengurus.penyetoran.destroy', $row->id_penyetoran) }}" onsubmit="return confirm('Batalkan penyetoran ini? Setoran yang terkait akan dikembalikan ke status belum disetor.');" class="d-inline">
-                                @csrf
-                                @method('DELETE')
-                                <button type="submit" class="btn btn-sm btn-outline-danger" title="Batalkan Penyetoran" style="border-radius: 6px; padding: 3px 8px; font-size: 0.75rem;">
-                                    Batalkan
-                                </button>
-                            </form>
+                            @if($row->can_cancel)
+                                <form method="POST" action="{{ route(request()->is('ketua*') ? 'ketua.penyetoran.destroy' : 'pengurus.penyetoran.destroy', $row->id_penyetoran) }}" onsubmit="return confirm('Batalkan penyetoran ini? Setoran yang terkait akan dikembalikan ke status belum disetor.');" class="d-inline">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit" class="btn btn-sm btn-outline-danger" title="Batalkan Penyetoran" style="border-radius: 6px; padding: 3px 8px; font-size: 0.75rem;">
+                                        Batalkan
+                                    </button>
+                                </form>
+                            @else
+                                <span class="badge bg-light text-muted border" title="{{ $row->cancel_lock_reason }}" style="font-size: 0.72rem; font-weight: 500;">
+                                    <i class="fas fa-lock me-1"></i>Terkunci
+                                </span>
+                            @endif
                         </td>
                     </tr>
                 @empty
@@ -235,6 +287,34 @@
 
         document.querySelectorAll('.check-item-setoran').forEach(function(cb) {
             cb.addEventListener('change', updateCounter);
+        });
+
+        rows.forEach(function(row) {
+            row.style.cursor = 'pointer';
+            row.addEventListener('click', function(e) {
+                if (e.target && e.target.classList.contains('check-item-setoran')) return;
+                var cb = this.querySelector('.check-item-setoran');
+                if (cb) {
+                    cb.checked = !cb.checked;
+                    updateCounter();
+                }
+            });
+        });
+
+        document.querySelectorAll('.row-belum-setor').forEach(function(row) {
+            row.addEventListener('click', function() {
+                var detailId = this.getAttribute('data-detail-id');
+                if (checkAll) checkAll.checked = false;
+                document.querySelectorAll('.check-item-setoran').forEach(function(cb) {
+                    cb.checked = (cb.value === detailId);
+                });
+                updateCounter();
+                var modalEl = document.getElementById('modalPenyetoran');
+                if (modalEl && typeof bootstrap !== 'undefined') {
+                    var modal = bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl);
+                    modal.show();
+                }
+            });
         });
 
         var searchRiwayat = document.getElementById('searchRiwayat');

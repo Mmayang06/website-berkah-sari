@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\SimpleXlsxWriter as Xlsx;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -138,10 +139,16 @@ class LaporanController extends Controller
         $tipe = $params['tipe'];
         $tahun = $params['tahun'];
 
+        $penjualanQuery = DB::table('detail_setoran as ds')
+            ->join('setoran_sampah as s', 'ds.id_setoran', '=', 's.id_setoran')
+            ->whereYear('s.tanggal', $tahun);
+
         if ($tipe === 'triwulan') {
             $m1 = $params['m1'];
             $m2 = $params['m2'];
             $m3 = $params['m3'];
+
+            $penjualanQuery->whereBetween(DB::raw('MONTH(s.tanggal)'), [$m1, $m3]);
 
             $items = DB::table('biaya_operasional')
                 ->whereYear('tanggal_keluar', $tahun)
@@ -160,10 +167,10 @@ class LaporanController extends Controller
 
             $totalBiaya = $items->sum('total_biaya');
             $totalTransaksi = $items->sum('total_transaksi');
-
-            return compact('items', 'totalBiaya', 'totalTransaksi');
         } else {
             $bulan = $params['bulan'];
+
+            $penjualanQuery->whereMonth('s.tanggal', $bulan);
 
             $items = DB::table('biaya_operasional')
                 ->whereYear('tanggal_keluar', $tahun)
@@ -175,9 +182,13 @@ class LaporanController extends Controller
 
             $totalBiaya = $items->sum('biaya_keluar');
             $totalTransaksi = $items->count();
-
-            return compact('items', 'totalBiaya', 'totalTransaksi');
         }
+
+        $totalPenjualan = (float) $penjualanQuery->sum('ds.harga_total');
+        $danaOperasional = round((float) DB::selectOne('SELECT fn_potongan_operasional(?) as potongan', [$totalPenjualan])->potongan);
+        $sisaOperasional = $danaOperasional - $totalBiaya;
+
+        return compact('items', 'totalBiaya', 'totalTransaksi', 'danaOperasional', 'sisaOperasional');
     }
 
     public function bankSampah(Request $request)
@@ -235,52 +246,219 @@ class LaporanController extends Controller
         return back()->with('success', 'Pengeluaran berhasil ditambahkan');
     }
 
+    private function downloadXlsx(string $baseName, string $labelPeriode, array $rows, array $colWidths, string $sheetName)
+    {
+        $filename = $baseName . '_' . str_replace([' ', '/', '(', ')', '-'], '_', $labelPeriode) . '.xlsx';
+        $binary = Xlsx::build($rows, $colWidths, $sheetName);
+
+        return response()->streamDownload(function () use ($binary) {
+            echo $binary;
+        }, $filename, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Content-Disposition' => "attachment; filename=\"{$filename}\"",
+            'Cache-Control' => 'max-age=0',
+        ]);
+    }
+
+    private function buildSetoranExportRows(string $title, string $unitHeader, array $params, array $data): array
+    {
+        $isTriwulan = $params['tipe'] === 'triwulan';
+        $colCount = ($isTriwulan || $unitHeader === 'Berat (kg)') ? 7 : 6;
+        $rows = [
+            [['v' => $title, 's' => Xlsx::STYLE_TITLE, 'colspan' => $colCount]],
+            [['v' => 'Periode: ' . $params['labelPeriode'], 's' => Xlsx::STYLE_SUBTITLE, 'colspan' => $colCount]],
+            [],
+        ];
+
+        if ($isTriwulan) {
+            $rows[] = [
+                ['v' => 'No', 's' => Xlsx::STYLE_HEADER],
+                ['v' => 'Nama Donatur', 's' => Xlsx::STYLE_HEADER],
+                ['v' => 'Lingkungan', 's' => Xlsx::STYLE_HEADER],
+                ['v' => $params['namaBulan'][0] . ' (Rp)', 's' => Xlsx::STYLE_HEADER],
+                ['v' => $params['namaBulan'][1] . ' (Rp)', 's' => Xlsx::STYLE_HEADER],
+                ['v' => $params['namaBulan'][2] . ' (Rp)', 's' => Xlsx::STYLE_HEADER],
+                ['v' => 'Jumlah Total (Rp)', 's' => Xlsx::STYLE_HEADER],
+            ];
+            $widths = [6, 26, 22, 18, 18, 18, 20];
+
+            foreach ($data['items'] as $i => $row) {
+                $rows[] = [
+                    ['v' => $i + 1, 's' => Xlsx::STYLE_TEXT_CENTER],
+                    ['v' => $row->nama_donatur, 's' => Xlsx::STYLE_TEXT_LEFT],
+                    ['v' => $row->nama_lingkungan, 's' => Xlsx::STYLE_TEXT_LEFT],
+                    ['v' => (float) $row->bulan_1, 's' => Xlsx::STYLE_INT_RIGHT],
+                    ['v' => (float) $row->bulan_2, 's' => Xlsx::STYLE_INT_RIGHT],
+                    ['v' => (float) $row->bulan_3, 's' => Xlsx::STYLE_INT_RIGHT],
+                    ['v' => (float) $row->total_nilai, 's' => Xlsx::STYLE_INT_BOLD_RIGHT],
+                ];
+            }
+
+            if (count($data['items']) === 0) {
+                $rows[] = [['v' => 'Tidak ada data untuk periode ini', 's' => Xlsx::STYLE_TEXT_CENTER, 'colspan' => 7]];
+            } else {
+                $rows[] = [
+                    ['v' => 'TOTAL', 's' => Xlsx::STYLE_TOTAL_CENTER, 'colspan' => 3],
+                    ['v' => (float) $data['items']->sum('bulan_1'), 's' => Xlsx::STYLE_TOTAL_INT_RIGHT],
+                    ['v' => (float) $data['items']->sum('bulan_2'), 's' => Xlsx::STYLE_TOTAL_INT_RIGHT],
+                    ['v' => (float) $data['items']->sum('bulan_3'), 's' => Xlsx::STYLE_TOTAL_INT_RIGHT],
+                    ['v' => (float) $data['totalNilai'], 's' => Xlsx::STYLE_TOTAL_INT_RIGHT],
+                ];
+            }
+
+            return [$rows, $widths];
+        }
+
+        $includeJenis = $unitHeader === 'Berat (kg)';
+        $headerRow = [
+            ['v' => 'No', 's' => Xlsx::STYLE_HEADER],
+            ['v' => 'Tanggal', 's' => Xlsx::STYLE_HEADER],
+            ['v' => 'Nama Donatur', 's' => Xlsx::STYLE_HEADER],
+            ['v' => 'Lingkungan', 's' => Xlsx::STYLE_HEADER],
+        ];
+        if ($includeJenis) {
+            $headerRow[] = ['v' => 'Jenis Sampah', 's' => Xlsx::STYLE_HEADER];
+        }
+        $headerRow[] = ['v' => $unitHeader, 's' => Xlsx::STYLE_HEADER];
+        $headerRow[] = ['v' => 'Total Nilai (Rp)', 's' => Xlsx::STYLE_HEADER];
+        $rows[] = $headerRow;
+
+        $widths = $includeJenis ? [6, 14, 24, 22, 18, 15, 18] : [6, 14, 26, 24, 16, 18];
+
+        foreach ($data['items'] as $i => $row) {
+            $r = [
+                ['v' => $i + 1, 's' => Xlsx::STYLE_TEXT_CENTER],
+                ['v' => Carbon::parse($row->tanggal)->format('d/m/Y'), 's' => Xlsx::STYLE_TEXT_CENTER],
+                ['v' => $row->nama_donatur, 's' => Xlsx::STYLE_TEXT_LEFT],
+                ['v' => $row->nama_lingkungan, 's' => Xlsx::STYLE_TEXT_LEFT],
+            ];
+            if ($includeJenis) {
+                $r[] = ['v' => $row->jenis_sampah, 's' => Xlsx::STYLE_TEXT_LEFT];
+            }
+            $r[] = ['v' => (float) $row->berat, 's' => Xlsx::STYLE_DEC_RIGHT];
+            $r[] = ['v' => (float) $row->total_nilai, 's' => Xlsx::STYLE_INT_RIGHT];
+            $rows[] = $r;
+        }
+
+        if (count($data['items']) === 0) {
+            $rows[] = [['v' => 'Tidak ada data untuk periode ini', 's' => Xlsx::STYLE_TEXT_CENTER, 'colspan' => $colCount]];
+        } else {
+            $rows[] = [
+                ['v' => 'TOTAL', 's' => Xlsx::STYLE_TOTAL_CENTER, 'colspan' => $includeJenis ? 5 : 4],
+                ['v' => (float) $data['totalBerat'], 's' => Xlsx::STYLE_TOTAL_DEC_RIGHT],
+                ['v' => (float) $data['totalNilai'], 's' => Xlsx::STYLE_TOTAL_INT_RIGHT],
+            ];
+        }
+
+        return [$rows, $widths];
+    }
+
     public function exportBankSampah(Request $request)
     {
         $params = $this->getFilterParams($request);
         $data = $this->getLaporanSetoranData('Sampah', $params);
+        [$rows, $widths] = $this->buildSetoranExportRows('REKAP BANK SAMPAH SILIH ASIH', 'Berat (kg)', $params, $data);
 
-        $filename = "Laporan_Bank_Sampah_" . str_replace([' ', '/', '(', ')', '-'], '_', $params['labelPeriode']) . ".xls";
-
-        return response()->streamDownload(function() use ($params, $data) {
-            echo view('exports.laporan-bank-sampah-excel', array_merge($params, $data))->render();
-        }, $filename, [
-            'Content-Type' => 'application/vnd.ms-excel; charset=utf-8',
-            'Content-Disposition' => "attachment; filename=\"{$filename}\"",
-            'Cache-Control' => 'max-age=0',
-        ]);
+        return $this->downloadXlsx('Laporan_Bank_Sampah', $params['labelPeriode'], $rows, $widths, 'Bank Sampah');
     }
 
     public function exportMinyakJelantah(Request $request)
     {
         $params = $this->getFilterParams($request);
         $data = $this->getLaporanSetoranData('Minyak Jelantah', $params);
+        [$rows, $widths] = $this->buildSetoranExportRows('REKAP MINYAK JELANTAH SILIH ASIH', 'Volume (Liter)', $params, $data);
 
-        $filename = "Laporan_Minyak_Jelantah_" . str_replace([' ', '/', '(', ')', '-'], '_', $params['labelPeriode']) . ".xls";
-
-        return response()->streamDownload(function() use ($params, $data) {
-            echo view('exports.laporan-minyak-jelantah-excel', array_merge($params, $data))->render();
-        }, $filename, [
-            'Content-Type' => 'application/vnd.ms-excel; charset=utf-8',
-            'Content-Disposition' => "attachment; filename=\"{$filename}\"",
-            'Cache-Control' => 'max-age=0',
-        ]);
+        return $this->downloadXlsx('Laporan_Minyak_Jelantah', $params['labelPeriode'], $rows, $widths, 'Minyak Jelantah');
     }
 
     public function exportOperasional(Request $request)
     {
         $params = $this->getFilterParams($request);
         $data = $this->getLaporanOperasionalData($params);
+        $isTriwulan = $params['tipe'] === 'triwulan';
+        $colCount = $isTriwulan ? 6 : 4;
 
-        $filename = "Laporan_Operasional_" . str_replace([' ', '/', '(', ')', '-'], '_', $params['labelPeriode']) . ".xls";
+        $rows = [
+            [['v' => 'REKAP BIAYA OPERASIONAL SILIH ASIH', 's' => Xlsx::STYLE_TITLE, 'colspan' => $colCount]],
+            [['v' => 'Periode: ' . $params['labelPeriode'], 's' => Xlsx::STYLE_SUBTITLE, 'colspan' => $colCount]],
+            [],
+            [
+                ['v' => 'Dana Biaya Operasional (10%)', 's' => Xlsx::STYLE_INFO_LABEL, 'colspan' => $colCount - 1],
+                ['v' => (float) $data['danaOperasional'], 's' => Xlsx::STYLE_INFO_INT],
+            ],
+            [
+                ['v' => 'Total Pengeluaran', 's' => Xlsx::STYLE_INFO_LABEL, 'colspan' => $colCount - 1],
+                ['v' => (float) $data['totalBiaya'], 's' => Xlsx::STYLE_INFO_INT],
+            ],
+            [
+                ['v' => 'Sisa Dana Operasional', 's' => Xlsx::STYLE_INFO_LABEL, 'colspan' => $colCount - 1],
+                ['v' => (float) $data['sisaOperasional'], 's' => Xlsx::STYLE_INFO_INT],
+            ],
+            [],
+        ];
 
-        return response()->streamDownload(function() use ($params, $data) {
-            echo view('exports.laporan-operasional-excel', array_merge($params, $data))->render();
-        }, $filename, [
-            'Content-Type' => 'application/vnd.ms-excel; charset=utf-8',
-            'Content-Disposition' => "attachment; filename=\"{$filename}\"",
-            'Cache-Control' => 'max-age=0',
-        ]);
+        if ($isTriwulan) {
+            $rows[] = [
+                ['v' => 'No', 's' => Xlsx::STYLE_HEADER],
+                ['v' => 'Keterangan Pengeluaran', 's' => Xlsx::STYLE_HEADER],
+                ['v' => $params['namaBulan'][0] . ' (Rp)', 's' => Xlsx::STYLE_HEADER],
+                ['v' => $params['namaBulan'][1] . ' (Rp)', 's' => Xlsx::STYLE_HEADER],
+                ['v' => $params['namaBulan'][2] . ' (Rp)', 's' => Xlsx::STYLE_HEADER],
+                ['v' => 'Jumlah Total (Rp)', 's' => Xlsx::STYLE_HEADER],
+            ];
+            $widths = [6, 36, 18, 18, 18, 20];
+
+            foreach ($data['items'] as $i => $row) {
+                $rows[] = [
+                    ['v' => $i + 1, 's' => Xlsx::STYLE_TEXT_CENTER],
+                    ['v' => $row->keterangan, 's' => Xlsx::STYLE_TEXT_LEFT],
+                    ['v' => (float) $row->bulan_1, 's' => Xlsx::STYLE_INT_RIGHT],
+                    ['v' => (float) $row->bulan_2, 's' => Xlsx::STYLE_INT_RIGHT],
+                    ['v' => (float) $row->bulan_3, 's' => Xlsx::STYLE_INT_RIGHT],
+                    ['v' => (float) $row->total_biaya, 's' => Xlsx::STYLE_INT_BOLD_RIGHT],
+                ];
+            }
+
+            if (count($data['items']) === 0) {
+                $rows[] = [['v' => 'Tidak ada data untuk periode ini', 's' => Xlsx::STYLE_TEXT_CENTER, 'colspan' => 6]];
+            } else {
+                $rows[] = [
+                    ['v' => 'TOTAL', 's' => Xlsx::STYLE_TOTAL_CENTER, 'colspan' => 2],
+                    ['v' => (float) $data['items']->sum('bulan_1'), 's' => Xlsx::STYLE_TOTAL_INT_RIGHT],
+                    ['v' => (float) $data['items']->sum('bulan_2'), 's' => Xlsx::STYLE_TOTAL_INT_RIGHT],
+                    ['v' => (float) $data['items']->sum('bulan_3'), 's' => Xlsx::STYLE_TOTAL_INT_RIGHT],
+                    ['v' => (float) $data['totalBiaya'], 's' => Xlsx::STYLE_TOTAL_INT_RIGHT],
+                ];
+            }
+        } else {
+            $rows[] = [
+                ['v' => 'No', 's' => Xlsx::STYLE_HEADER],
+                ['v' => 'Tanggal Pengeluaran', 's' => Xlsx::STYLE_HEADER],
+                ['v' => 'Keterangan', 's' => Xlsx::STYLE_HEADER],
+                ['v' => 'Biaya Keluar (Rp)', 's' => Xlsx::STYLE_HEADER],
+            ];
+            $widths = [6, 20, 42, 20];
+
+            foreach ($data['items'] as $i => $row) {
+                $rows[] = [
+                    ['v' => $i + 1, 's' => Xlsx::STYLE_TEXT_CENTER],
+                    ['v' => Carbon::parse($row->tanggal_keluar)->format('d/m/Y'), 's' => Xlsx::STYLE_TEXT_CENTER],
+                    ['v' => $row->keterangan, 's' => Xlsx::STYLE_TEXT_LEFT],
+                    ['v' => (float) $row->biaya_keluar, 's' => Xlsx::STYLE_INT_RIGHT],
+                ];
+            }
+
+            if (count($data['items']) === 0) {
+                $rows[] = [['v' => 'Tidak ada data untuk periode ini', 's' => Xlsx::STYLE_TEXT_CENTER, 'colspan' => 4]];
+            } else {
+                $rows[] = [
+                    ['v' => 'TOTAL', 's' => Xlsx::STYLE_TOTAL_CENTER, 'colspan' => 3],
+                    ['v' => (float) $data['totalBiaya'], 's' => Xlsx::STYLE_TOTAL_INT_RIGHT],
+                ];
+            }
+        }
+
+        return $this->downloadXlsx('Laporan_Operasional', $params['labelPeriode'], $rows, $widths, 'Biaya Operasional');
     }
 
     private function getRekonsiliasiData($bulan, $tahun)
@@ -456,14 +634,69 @@ class LaporanController extends Controller
         $tahun = (int) $request->get('tahun', date('Y'));
         $data = $this->getRekonsiliasiData($bulan, $tahun);
 
-        $filename = "Laporan_Arus_Kas_" . str_replace([' ', '/', '(', ')', '-'], '_', $data['labelPeriode']) . ".xls";
+        $rows = [
+            [['v' => 'LAPORAN ARUS KAS (CASH FLOW) BANK SAMPAH SILIH ASIH', 's' => Xlsx::STYLE_TITLE, 'colspan' => 7]],
+            [['v' => 'Periode: ' . $data['labelPeriode'], 's' => Xlsx::STYLE_SUBTITLE, 'colspan' => 7]],
+            [],
+            [['v' => 'Ringkasan Posisi Kas', 's' => Xlsx::STYLE_INFO_LABEL, 'colspan' => 7]],
+            [
+                ['v' => 'Total Saldo Kas Bank Sampah (Di Bank)', 's' => Xlsx::STYLE_TEXT_LEFT, 'colspan' => 4],
+                ['v' => (float) $data['saldoAkhir'], 's' => Xlsx::STYLE_INT_BOLD_RIGHT, 'colspan' => 3],
+            ],
+            [
+                ['v' => 'Hak Tabungan Lingkungan (Titipan Tabungan)', 's' => Xlsx::STYLE_TEXT_LEFT, 'colspan' => 4],
+                ['v' => (float) $data['hakTabunganLingkungan'], 's' => Xlsx::STYLE_INT_BOLD_RIGHT, 'colspan' => 3],
+            ],
+            [
+                ['v' => 'Kas Bersih Bank Sampah (Dana Bebas Paroki)', 's' => Xlsx::STYLE_TEXT_LEFT, 'colspan' => 4],
+                ['v' => (float) $data['kasBersihParoki'], 's' => Xlsx::STYLE_INT_BOLD_RIGHT, 'colspan' => 3],
+            ],
+            [],
+            [
+                ['v' => 'No', 's' => Xlsx::STYLE_HEADER],
+                ['v' => 'Tanggal', 's' => Xlsx::STYLE_HEADER],
+                ['v' => 'Keterangan Transaksi', 's' => Xlsx::STYLE_HEADER],
+                ['v' => 'Kategori', 's' => Xlsx::STYLE_HEADER],
+                ['v' => 'Masuk (Rp)', 's' => Xlsx::STYLE_HEADER],
+                ['v' => 'Keluar (Rp)', 's' => Xlsx::STYLE_HEADER],
+                ['v' => 'Saldo Kas (Rp)', 's' => Xlsx::STYLE_HEADER],
+            ],
+            [
+                ['v' => '-', 's' => Xlsx::STYLE_TEXT_CENTER],
+                ['v' => '-', 's' => Xlsx::STYLE_TEXT_CENTER],
+                ['v' => 'Saldo Awal Periode', 's' => Xlsx::STYLE_TEXT_BOLD_LEFT],
+                ['v' => 'Saldo Awal', 's' => Xlsx::STYLE_TEXT_CENTER],
+                ['v' => '-', 's' => Xlsx::STYLE_TEXT_CENTER],
+                ['v' => '-', 's' => Xlsx::STYLE_TEXT_CENTER],
+                ['v' => (float) $data['saldoAwal'], 's' => Xlsx::STYLE_INT_BOLD_RIGHT],
+            ],
+        ];
 
-        return response()->streamDownload(function() use ($data) {
-            echo view('exports.laporan-rekonsiliasi-excel', $data)->render();
-        }, $filename, [
-            'Content-Type' => 'application/vnd.ms-excel; charset=utf-8',
-            'Content-Disposition' => "attachment; filename=\"{$filename}\"",
-            'Cache-Control' => 'max-age=0',
-        ]);
+        if (count($data['mutasi']) === 0) {
+            $rows[] = [['v' => 'Belum ada transaksi di bulan ini.', 's' => Xlsx::STYLE_TEXT_CENTER, 'colspan' => 7]];
+        } else {
+            foreach ($data['mutasi'] as $i => $row) {
+                $rows[] = [
+                    ['v' => $i + 1, 's' => Xlsx::STYLE_TEXT_CENTER],
+                    ['v' => $row['tanggal'], 's' => Xlsx::STYLE_TEXT_CENTER],
+                    ['v' => $row['keterangan'], 's' => Xlsx::STYLE_TEXT_LEFT],
+                    ['v' => $row['kategori'], 's' => Xlsx::STYLE_TEXT_CENTER],
+                    $row['masuk'] > 0 ? ['v' => (float) $row['masuk'], 's' => Xlsx::STYLE_INT_RIGHT] : ['v' => '-', 's' => Xlsx::STYLE_TEXT_CENTER],
+                    $row['keluar'] > 0 ? ['v' => (float) $row['keluar'], 's' => Xlsx::STYLE_INT_RIGHT] : ['v' => '-', 's' => Xlsx::STYLE_TEXT_CENTER],
+                    ['v' => (float) $row['saldo'], 's' => Xlsx::STYLE_INT_BOLD_RIGHT],
+                ];
+            }
+        }
+
+        $rows[] = [
+            ['v' => 'TOTAL MUTASI BULAN INI:', 's' => Xlsx::STYLE_TOTAL_RIGHT, 'colspan' => 4],
+            ['v' => (float) $data['totalMasuk'], 's' => Xlsx::STYLE_TOTAL_INT_RIGHT],
+            ['v' => (float) $data['totalKeluar'], 's' => Xlsx::STYLE_TOTAL_INT_RIGHT],
+            ['v' => (float) $data['saldoAkhir'], 's' => Xlsx::STYLE_TOTAL_INT_RIGHT],
+        ];
+
+        $widths = [6, 14, 42, 20, 18, 18, 18];
+
+        return $this->downloadXlsx('Laporan_Arus_Kas', $data['labelPeriode'], $rows, $widths, 'Arus Kas');
     }
 }

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Carbon\Carbon;
 
 class PenyetoranIndukController extends Controller
 {
@@ -25,6 +26,13 @@ class PenyetoranIndukController extends Controller
             ->orderBy('pi.tanggal_setor', 'desc')
             ->orderBy('pi.id_penyetoran', 'desc')
             ->get();
+
+        $transferredKeys = $this->getTransferredTabunganKeys();
+        foreach ($daftarPenyetoran as $row) {
+            $blockReason = $this->getCancelBlockReason($row, $transferredKeys);
+            $row->can_cancel = $blockReason === null;
+            $row->cancel_lock_reason = $blockReason;
+        }
 
         $setoranBelumSetor = DB::table('detail_setoran as ds')
             ->join('setoran_sampah as s', 'ds.id_setoran', '=', 's.id_setoran')
@@ -49,6 +57,8 @@ class PenyetoranIndukController extends Controller
         $totalSampahKg = $daftarPenyetoran->where('kelompok', 'Sampah')->sum('total_berat');
         $totalMinyakL = 0;
         $totalPendapatan = $daftarPenyetoran->sum('total_pendapatan');
+        $totalBelumSetorKg = $setoranBelumSetor->sum('berat');
+        $jumlahBelumSetor = $setoranBelumSetor->count();
 
         return view("{$role}.penyetoran", compact(
             'daftarPengepul',
@@ -57,7 +67,9 @@ class PenyetoranIndukController extends Controller
             'totalPenyetoran',
             'totalSampahKg',
             'totalMinyakL',
-            'totalPendapatan'
+            'totalPendapatan',
+            'totalBelumSetorKg',
+            'jumlahBelumSetor'
         ));
     }
 
@@ -77,54 +89,58 @@ class PenyetoranIndukController extends Controller
         $bulan = (int) date('n', strtotime($tanggalSetor));
         $tahun = (int) date('Y', strtotime($tanggalSetor));
 
-        $idPenyetoran = DB::table('penyetoran_induk')->insertGetId([
-            'kelompok' => $request->kelompok,
-            'bulan' => $bulan,
-            'tahun' => $tahun,
-            'id_pengepul' => $idPengepul,
-            'tanggal_setor' => $tanggalSetor,
-            'total_berat' => 0,
-            'total_pendapatan' => 0,
-            'catatan' => $request->catatan,
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-
-        $hargaKatalog = DB::table('harga_pengepul')
-            ->where('id_pengepul', $idPengepul)
-            ->pluck('harga_jual', 'id_kategori');
-
-        $items = DB::table('detail_setoran')
-            ->whereIn('id_detail', $request->id_details)
-            ->whereNull('id_penyetoran')
-            ->get();
-
-        foreach ($items as $item) {
-            $hargaPerUnit = (float) ($hargaKatalog[$item->id_kategori] ?? 0);
-            $hargaTotal = $item->total * $hargaPerUnit;
-
-            DB::table('detail_setoran')
-                ->where('id_detail', $item->id_detail)
-                ->update([
-                    'id_penyetoran' => $idPenyetoran,
-                    'harga_total' => $hargaTotal,
-                ]);
-        }
-
-        $rekap = DB::table('detail_setoran')
-            ->where('id_penyetoran', $idPenyetoran)
-            ->selectRaw('SUM(total) as berat, SUM(harga_total) as rupiah')
-            ->first();
-
-        DB::table('penyetoran_induk')
-            ->where('id_penyetoran', $idPenyetoran)
-            ->update([
-                'total_berat' => $rekap->berat ?? 0,
-                'total_pendapatan' => $rekap->rupiah ?? 0,
-            ]);
-
         $pengepul = DB::table('pengepul')->where('id_pengepul', $idPengepul)->first();
         $namaPengepul = $pengepul ? $pengepul->nama_pengepul : 'Bank Sampah Induk';
+
+        DB::transaction(function () use ($request, $idPengepul, $tanggalSetor, $bulan, $tahun, $namaPengepul) {
+            $idPenyetoran = DB::table('penyetoran_induk')->insertGetId([
+                'kelompok' => $request->kelompok,
+                'bulan' => $bulan,
+                'tahun' => $tahun,
+                'id_pengepul' => $idPengepul,
+                'tanggal_setor' => $tanggalSetor,
+                'total_berat' => 0,
+                'total_pendapatan' => 0,
+                'catatan' => $request->catatan,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+            $hargaKatalog = DB::table('harga_pengepul')
+                ->where('id_pengepul', $idPengepul)
+                ->pluck('harga_jual', 'id_kategori');
+
+            $items = DB::table('detail_setoran')
+                ->whereIn('id_detail', $request->id_details)
+                ->whereNull('id_penyetoran')
+                ->get();
+
+            foreach ($items as $item) {
+                $hargaPerUnit = (float) ($hargaKatalog[$item->id_kategori] ?? 0);
+                $hargaTotal = $item->total * $hargaPerUnit;
+
+                DB::table('detail_setoran')
+                    ->where('id_detail', $item->id_detail)
+                    ->update([
+                        'id_penyetoran' => $idPenyetoran,
+                        'harga_total' => $hargaTotal,
+                    ]);
+            }
+
+            $rekap = DB::table('detail_setoran')
+                ->where('id_penyetoran', $idPenyetoran)
+                ->selectRaw('SUM(total) as berat, SUM(harga_total) as rupiah')
+                ->first();
+
+            $totalPendapatan = (float) ($rekap->rupiah ?? 0);
+
+            DB::table('penyetoran_induk')
+                ->where('id_penyetoran', $idPenyetoran)
+                ->update([
+                    'total_berat' => $rekap->berat ?? 0,
+                    'total_pendapatan' => $totalPendapatan,
+                ]);
+        });
 
         return redirect()->back()->with('success', "Penyetoran ke {$namaPengepul} berhasil disimpan! Data setoran terpilih telah diperbarui nilainya.");
     }
@@ -136,15 +152,71 @@ class PenyetoranIndukController extends Controller
             return redirect()->back()->with('error', 'Data penyetoran tidak ditemukan.');
         }
 
-        DB::table('detail_setoran')
-            ->where('id_penyetoran', $id)
-            ->update([
-                'id_penyetoran' => null,
-                'harga_total' => 0,
-            ]);
+        $blockReason = $this->getCancelBlockReason($penyetoran);
+        if ($blockReason !== null) {
+            return redirect()->back()->with('error', $blockReason);
+        }
 
-        DB::table('penyetoran_induk')->where('id_penyetoran', $id)->delete();
+        DB::transaction(function () use ($id) {
+            DB::table('detail_setoran')
+                ->where('id_penyetoran', $id)
+                ->update([
+                    'id_penyetoran' => null,
+                    'harga_total' => 0,
+                ]);
+
+            DB::table('penyetoran_induk')->where('id_penyetoran', $id)->delete();
+        });
 
         return redirect()->back()->with('success', 'Catatan penyetoran berhasil dibatalkan. Setoran terkait dikembalikan ke status belum disetor.');
+    }
+
+    /**
+     * Fetch (id_lingkungan-bulan-tahun) keys whose tabungan_lingkungan status is already Ditransfer.
+     */
+    private function getTransferredTabunganKeys(): array
+    {
+        if (!Schema::hasTable('tabungan_lingkungan')) {
+            return [];
+        }
+
+        return DB::table('tabungan_lingkungan')
+            ->where('status', 'Ditransfer')
+            ->get(['id_lingkungan', 'bulan', 'tahun'])
+            ->mapWithKeys(fn ($t) => ["{$t->id_lingkungan}-{$t->bulan}-{$t->tahun}" => true])
+            ->all();
+    }
+
+    /**
+     * Return a lock reason if the deposit can no longer be cancelled, or null if cancellation is allowed.
+     */
+    private function getCancelBlockReason(object $penyetoran, ?array $transferredKeys = null): ?string
+    {
+        $transferredKeys ??= $this->getTransferredTabunganKeys();
+
+        if (!empty($transferredKeys)) {
+            $periods = DB::table('detail_setoran as ds')
+                ->join('setoran_sampah as s', 'ds.id_setoran', '=', 's.id_setoran')
+                ->join('donatur as d', 's.id_donatur', '=', 'd.id_donatur')
+                ->where('ds.id_penyetoran', $penyetoran->id_penyetoran)
+                ->selectRaw('DISTINCT d.id_lingkungan, MONTH(s.tanggal) as bulan, YEAR(s.tanggal) as tahun')
+                ->get();
+
+            foreach ($periods as $p) {
+                if (isset($transferredKeys["{$p->id_lingkungan}-{$p->bulan}-{$p->tahun}"])) {
+                    return 'Tidak dapat dibatalkan karena tabungan lingkungan periode terkait sudah berstatus Ditransfer.';
+                }
+            }
+        }
+
+        $createdAt = $penyetoran->created_at
+            ? Carbon::parse($penyetoran->created_at)
+            : Carbon::parse($penyetoran->tanggal_setor)->endOfDay();
+
+        if (now()->gte($createdAt->copy()->addHours(24))) {
+            return 'Batas waktu pembatalan (24 jam) sudah lewat. Data sudah terkunci.';
+        }
+
+        return null;
     }
 }

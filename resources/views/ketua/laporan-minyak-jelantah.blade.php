@@ -43,7 +43,7 @@
     <p class="filter-card-title"><i class="fas fa-filter"></i> Filter Laporan</p>
     <form method="GET" action="{{ url()->current() }}" id="filterForm">
         <div class="row g-3 align-items-end">
-            <div class="col-sm-6 col-lg-2">
+            <div class="col-sm-6 col-lg-3">
                 <label class="form-label-custom" for="filter-tipe">Tipe Periode</label>
                 <select class="form-select-custom" name="tipe" id="filter-tipe" onchange="togglePeriodeInputs()">
                     <option value="bulan" {{ $tipe === 'bulan' ? 'selected' : '' }}>Per Bulan</option>
@@ -51,7 +51,7 @@
                 </select>
             </div>
 
-            <div class="col-sm-6 col-lg-2" id="wrapper-bulan" style="{{ $tipe === 'triwulan' ? 'display:none;' : '' }}">
+            <div class="col-sm-6 col-lg-3" id="wrapper-bulan" style="{{ $tipe === 'triwulan' ? 'display:none;' : '' }}">
                 <label class="form-label-custom" for="filter-bulan">Bulan</label>
                 <select class="form-select-custom" name="bulan" id="filter-bulan">
                     @foreach(range(1,12) as $m)
@@ -62,7 +62,7 @@
                 </select>
             </div>
 
-            <div class="col-sm-6 col-lg-2" id="wrapper-triwulan" style="{{ $tipe === 'triwulan' ? '' : 'display:none;' }}">
+            <div class="col-sm-6 col-lg-3" id="wrapper-triwulan" style="{{ $tipe === 'triwulan' ? '' : 'display:none;' }}">
                 <label class="form-label-custom" for="filter-triwulan">Pilihan 3 Bulan</label>
                 <select class="form-select-custom" name="triwulan" id="filter-triwulan">
                     <option value="1" {{ $triwulan == 1 ? 'selected' : '' }}>Triwulan 1 (Jan-Mar)</option>
@@ -91,12 +91,6 @@
                         </option>
                     @endforeach
                 </select>
-            </div>
-
-            <div class="col-sm-6 col-lg-2">
-                <button type="submit" class="btn-filter-custom w-100">
-                    <i class="fas fa-search"></i> Tampilkan
-                </button>
             </div>
         </div>
     </form>
@@ -212,6 +206,15 @@
             wrapBulan.style.display = 'block';
             wrapTriwulan.style.display = 'none';
         }
+    }
+
+    var filterForm = document.getElementById('filterForm');
+    if (filterForm) {
+        filterForm.querySelectorAll('select').forEach(function(sel) {
+            sel.addEventListener('change', function() {
+                filterForm.submit();
+            });
+        });
     }
 
     document.getElementById('searchTbl').addEventListener('keyup', function() {

@@ -801,6 +801,79 @@
         .badge-table.purple { background: rgba(139, 92, 246, .1); color: #8B5CF6; }
         .badge-table.purple::before { background: #8B5CF6; }
 
+        @page {
+            size: A5 portrait;
+            margin: 8mm;
+        }
+
+        @media print {
+            body {
+                background: #fff !important;
+                font-size: 9pt;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+            .no-print,
+            .admin-topbar,
+            .admin-sidebar,
+            .filter-card,
+            .table-search-box,
+            .btn-table-action,
+            .btn-add-primary,
+            #btnTambahPengeluaran,
+            .table-footer-control,
+            .alert,
+            .modal {
+                display: none !important;
+            }
+            .admin-main {
+                margin-left: 0 !important;
+                min-height: auto !important;
+            }
+            .admin-content {
+                padding: 0 !important;
+            }
+            .row.g-3.mb-4 {
+                display: flex !important;
+                flex-wrap: nowrap !important;
+                gap: 8px !important;
+                margin-bottom: 12px !important;
+            }
+            .row.g-3.mb-4 > [class*="col-"] {
+                flex: 1 1 0 !important;
+                width: auto !important;
+                max-width: none !important;
+                padding: 0 !important;
+            }
+            .summary-card {
+                padding: 8px 10px !important;
+                border-radius: 6px !important;
+                border: 1px solid #d5dfd5 !important;
+                box-shadow: none !important;
+            }
+            .summary-label { font-size: 0.62rem !important; margin-bottom: 2px !important; }
+            .summary-value { font-size: 0.95rem !important; }
+            .summary-unit { font-size: 0.65rem !important; }
+            .table-card-custom {
+                border: 1px solid #d5dfd5 !important;
+                border-radius: 6px !important;
+                box-shadow: none !important;
+            }
+            .table-header-control {
+                padding: 8px 10px !important;
+            }
+            .tbl-title { font-size: 0.85rem !important; }
+            .table-responsive { overflow: visible !important; }
+            .table-custom { font-size: 0.75rem !important; }
+            .table-custom th, .table-custom td {
+                padding: 6px 8px !important;
+            }
+            .table-custom th {
+                white-space: normal !important;
+                font-size: 0.65rem !important;
+            }
+        }
+
     </style>
 
     @stack('styles')
@@ -808,7 +881,7 @@
 
 <body>
 
-    <div style="background-color: var(--dark); height: 35px; width: 100%;"></div>
+    <div class="no-print" style="background-color: var(--dark); height: 35px; width: 100%;"></div>
 
     <header class="admin-topbar">
         <div class="topbar-left">

@@ -244,7 +244,7 @@
                 </div>
                 <div class="metric-change up">
                     <i class="fas fa-cogs" style="font-size:.65rem"></i>
-                    Total pengeluaran operasional
+                    Sisa dana 10% setelah pengeluaran
                 </div>
             </div>
 

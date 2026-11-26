@@ -15,18 +15,25 @@
 </div>
 
 <div class="row g-3 mb-4">
-    <div class="col-md-6">
+    <div class="col-md-4">
         <div class="summary-card">
-            <div class="summary-label">Total Transaksi Pengeluaran</div>
-            <div class="summary-value">{{ number_format($totalTransaksi, 0, ',', '.') }}</div>
-            <div class="summary-unit">Transaksi</div>
+            <div class="summary-label">Dana Biaya Operasional (10%)</div>
+            <div class="summary-value">Rp {{ number_format($danaOperasional, 0, ',', '.') }}</div>
+            <div class="summary-unit">10% dari total penjualan kotor</div>
         </div>
     </div>
-    <div class="col-md-6">
+    <div class="col-md-4">
         <div class="summary-card">
-            <div class="summary-label">Total Biaya Operasional</div>
-            <div class="summary-value text-danger">Rp {{ number_format($totalBiaya, 0, ',', '.') }}</div>
-            <div class="summary-unit">Rupiah</div>
+            <div class="summary-label">Total Pengeluaran</div>
+            <div class="summary-value">Rp {{ number_format($totalBiaya, 0, ',', '.') }}</div>
+            <div class="summary-unit">{{ number_format($totalTransaksi, 0, ',', '.') }} transaksi pembelian</div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="summary-card">
+            <div class="summary-label">Sisa Dana Operasional</div>
+            <div class="summary-value">Rp {{ number_format($sisaOperasional, 0, ',', '.') }}</div>
+            <div class="summary-unit">Dana operasional tersisa</div>
         </div>
     </div>
 </div>
@@ -35,7 +42,7 @@
     <p class="filter-card-title"><i class="fas fa-filter"></i> Filter Laporan</p>
     <form method="GET" action="{{ url()->current() }}" id="filterForm">
         <div class="row g-3 align-items-end">
-            <div class="col-sm-6 col-lg-3">
+            <div class="col-sm-6 col-lg-4">
                 <label class="form-label-custom" for="filter-tipe">Tipe Periode</label>
                 <select class="form-select-custom" name="tipe" id="filter-tipe" onchange="togglePeriodeInputs()">
                     <option value="bulan" {{ $tipe === 'bulan' ? 'selected' : '' }}>Per Bulan</option>
@@ -43,7 +50,7 @@
                 </select>
             </div>
 
-            <div class="col-sm-6 col-lg-3" id="wrapper-bulan" style="{{ $tipe === 'triwulan' ? 'display:none;' : '' }}">
+            <div class="col-sm-6 col-lg-4" id="wrapper-bulan" style="{{ $tipe === 'triwulan' ? 'display:none;' : '' }}">
                 <label class="form-label-custom" for="filter-bulan">Bulan</label>
                 <select class="form-select-custom" name="bulan" id="filter-bulan">
                     @foreach(range(1,12) as $m)
@@ -54,7 +61,7 @@
                 </select>
             </div>
 
-            <div class="col-sm-6 col-lg-3" id="wrapper-triwulan" style="{{ $tipe === 'triwulan' ? '' : 'display:none;' }}">
+            <div class="col-sm-6 col-lg-4" id="wrapper-triwulan" style="{{ $tipe === 'triwulan' ? '' : 'display:none;' }}">
                 <label class="form-label-custom" for="filter-triwulan">Pilihan 3 Bulan</label>
                 <select class="form-select-custom" name="triwulan" id="filter-triwulan">
                     <option value="1" {{ $triwulan == 1 ? 'selected' : '' }}>Triwulan 1 (Jan-Mar)</option>
@@ -64,19 +71,13 @@
                 </select>
             </div>
 
-            <div class="col-sm-6 col-lg-3">
+            <div class="col-sm-6 col-lg-4">
                 <label class="form-label-custom" for="filter-tahun">Tahun</label>
                 <select class="form-select-custom" name="tahun" id="filter-tahun">
                     @foreach(range(now()->year, now()->year - 3) as $y)
                         <option value="{{ $y }}" {{ $tahun == $y ? 'selected' : '' }}>{{ $y }}</option>
                     @endforeach
                 </select>
-            </div>
-
-            <div class="col-sm-6 col-lg-3">
-                <button type="submit" class="btn-filter-custom w-100">
-                    <i class="fas fa-search"></i> Tampilkan
-                </button>
             </div>
         </div>
     </form>
@@ -139,14 +140,14 @@
                             <td>Rp {{ number_format($row->bulan_1, 0, ',', '.') }}</td>
                             <td>Rp {{ number_format($row->bulan_2, 0, ',', '.') }}</td>
                             <td>Rp {{ number_format($row->bulan_3, 0, ',', '.') }}</td>
-                            <td class="fw-bold text-danger">Rp {{ number_format($row->total_biaya, 0, ',', '.') }}</td>
+                            <td class="fw-bold text-dark">Rp {{ number_format($row->total_biaya, 0, ',', '.') }}</td>
                         </tr>
                     @else
                         <tr>
                             <td>{{ $i + 1 }}</td>
                             <td>{{ \Carbon\Carbon::parse($row->tanggal_keluar)->format('d/m/Y') }}</td>
                             <td class="fw-bold">{{ $row->keterangan }}</td>
-                            <td class="fw-bold text-danger">Rp {{ number_format($row->biaya_keluar, 0, ',', '.') }}</td>
+                            <td class="fw-bold text-dark">Rp {{ number_format($row->biaya_keluar, 0, ',', '.') }}</td>
                         </tr>
                     @endif
                 @empty
@@ -166,12 +167,12 @@
                         <td>Rp {{ number_format($items->sum('bulan_1'), 0, ',', '.') }}</td>
                         <td>Rp {{ number_format($items->sum('bulan_2'), 0, ',', '.') }}</td>
                         <td>Rp {{ number_format($items->sum('bulan_3'), 0, ',', '.') }}</td>
-                        <td class="text-danger">Rp {{ number_format($totalBiaya, 0, ',', '.') }}</td>
+                        <td class="text-dark">Rp {{ number_format($totalBiaya, 0, ',', '.') }}</td>
                     </tr>
                 @else
                     <tr>
                         <td colspan="3" class="text-center">TOTAL KESELURUHAN</td>
-                        <td class="text-danger">Rp {{ number_format($totalBiaya, 0, ',', '.') }}</td>
+                        <td class="text-dark">Rp {{ number_format($totalBiaya, 0, ',', '.') }}</td>
                     </tr>
                 @endif
             </tfoot>
@@ -246,6 +247,15 @@
         }
     }
 
+    var filterForm = document.getElementById('filterForm');
+    if (filterForm) {
+        filterForm.querySelectorAll('select').forEach(function(sel) {
+            sel.addEventListener('change', function() {
+                filterForm.submit();
+            });
+        });
+    }
+
     document.getElementById('searchTbl').addEventListener('keyup', function() {
         var val = this.value.toLowerCase();
         document.querySelectorAll('#tblLaporan tbody tr').forEach(function(row) {
@@ -259,7 +269,7 @@
         if (btnTambah && modalEl) {
             btnTambah.addEventListener('click', function (e) {
                 e.preventDefault();
-                var modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+                var modal = bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl);
                 modal.show();
             });
         }

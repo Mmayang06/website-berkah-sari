@@ -48,12 +48,15 @@ class KetuaDashboardController extends Controller
             ->whereYear('s.tanggal', $tahunIni)
             ->sum('ds.harga_total');
 
-        $ops = (float) DB::table('biaya_operasional')
+        $potonganOps = round((float) DB::selectOne('SELECT fn_potongan_operasional(?) as potongan', [$total_penjualan])->potongan);
+
+        $pengeluaranOps = (float) DB::table('biaya_operasional')
             ->whereMonth('tanggal_keluar', $bulanIni)
             ->whereYear('tanggal_keluar', $tahunIni)
             ->sum('biaya_keluar');
 
-        $bersih = $total_penjualan - $ops;
+        $ops = $potonganOps - $pengeluaranOps;
+        $bersih = $total_penjualan - $potonganOps;
 
         // total tabungan lingkungan
         $tabungan_lingkungan = 0;
