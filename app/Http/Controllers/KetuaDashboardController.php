@@ -22,19 +22,23 @@ class KetuaDashboardController extends Controller
             WHERE MONTH(s.tanggal) = ? AND YEAR(s.tanggal) = ?
         ", [$bulanIni, $tahunIni]);
 
-        // 5 setoran terbaru
+        // 5 setoran terbaru per lingkungan
         $setoran_terbaru = DB::select("
             SELECT
-                s.id_setoran,
-                d.nama_donatur,
-                l.nama_lingkungan,
                 s.tanggal,
-                s.jumlah,
-                (SELECT IFNULL(SUM(harga_total), 0) FROM detail_setoran WHERE id_setoran = s.id_setoran) AS total_nilai
+                COALESCE(l.nama_lingkungan, d.nama_donatur, '-') AS nama_lingkungan,
+                SUM(ds.total) AS total_berat,
+                COALESCE(MAX(k.satuan), 'kg') AS satuan,
+                SUM(ds.harga_total) AS total_nilai,
+                SUM(CASE WHEN ds.id_penyetoran IS NULL THEN 1 ELSE 0 END) AS belum_disetor_count,
+                SUM(CASE WHEN ds.id_penyetoran IS NOT NULL THEN 1 ELSE 0 END) AS sudah_disetor_count
             FROM setoran_sampah s
-            JOIN donatur d  ON s.id_donatur  = d.id_donatur
+            JOIN detail_setoran ds ON s.id_setoran = ds.id_setoran
+            JOIN kategori_sampah k ON ds.id_kategori = k.id_kategori
+            LEFT JOIN donatur d  ON s.id_donatur  = d.id_donatur
             JOIN lingkungan l ON d.id_lingkungan = l.id_lingkungan
-            ORDER BY s.tanggal DESC, s.id_setoran DESC
+            GROUP BY s.tanggal, COALESCE(l.nama_lingkungan, d.nama_donatur, '-')
+            ORDER BY s.tanggal DESC, MAX(s.id_setoran) DESC
             LIMIT 5
         ");
 

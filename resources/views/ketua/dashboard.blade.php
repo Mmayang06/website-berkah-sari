@@ -48,7 +48,7 @@
     }
     .metric-change.up { color: var(--primary); }
 
-    .mid-row { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    .mid-row { display: grid; grid-template-columns: 1fr; gap: 20px; }
 
     .chart-card {
         background: #fff;
@@ -264,46 +264,6 @@
     </div>
 
     <div class="mid-row">
-        <div class="chart-card">
-            <div class="card-head">
-                <div>
-                    <p class="card-title">Statistik Bank Sampah dan Minyak Jelantah</p>
-                    <p class="card-subtitle">Perbandingan sampah &amp; minyak jelantah</p>
-                </div>
-                <div class="chart-legend">
-                    <span><span class="legend-dot" style="background:var(--dark)"></span>Sampah</span>
-                    <span><span class="legend-dot" style="background:var(--primary)"></span>Minyak</span>
-                </div>
-            </div>
-
-            <div class="bar-chart-wrap">
-                @php
-                    $bulan_labels = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Ags'];
-                    $dummy_s = [40,55,35,70,60,45,20,10];
-                    $dummy_m = [20,30,25,45,35,28,12,5];
-                    $max_v   = max(array_merge($dummy_s, $dummy_m));
-                @endphp
-                <div class="bar-group-row">
-                    @foreach($bulan_labels as $i => $bl)
-                    <div class="bar-group">
-                        <div class="bars">
-                            <div class="bar b1" style="height: {{ round($dummy_s[$i]/$max_v * 140) }}px"
-                                title="Sampah {{ $dummy_s[$i] }} kg"></div>
-                            <div class="bar b2" style="height: {{ round($dummy_m[$i]/$max_v * 140) }}px"
-                                title="Minyak {{ $dummy_m[$i] }} L"></div>
-                        </div>
-                        <span class="bar-label">{{ $bl }}</span>
-                    </div>
-                    @endforeach
-                </div>
-                <div style="margin-top:10px;display:flex;gap:10px;font-size:.72rem;color:#aab4ab;font-family:'Jost',sans-serif;">
-                    <span>Total sampah: <strong style="color:var(--dark)">{{ number_format($sampah,1,',','.') }} kg</strong></span>
-                    <span>&bull;</span>
-                    <span>Total minyak: <strong style="color:var(--primary)">{{ number_format($minyak,1,',','.') }} L</strong></span>
-                </div>
-            </div>
-        </div>
-
         <div class="tbl-card">
             <div class="tbl-head">
                 <p class="tbl-title">Setoran Terbaru</p>
@@ -313,22 +273,31 @@
             <table class="dash-tbl">
                 <thead>
                     <tr>
-                        <th>ID</th>
-                        <th>Donatur</th>
+                        <th>Lingkungan</th>
                         <th>Tanggal</th>
-                        <th style="text-align:right">Nilai</th>
+                        <th style="text-align:right">Total</th>
+                        <th style="text-align:center">Status</th>
                     </tr>
                 </thead>
                 <tbody>
                     @foreach($setoran_terbaru as $s)
                     <tr>
-                        <td class="tbl-strong">#{{ $s->id_setoran }}</td>
                         <td>
-                            {{ $s->nama_donatur }}
-                            <div style="font-size:.7rem;color:#aab4ab">{{ $s->nama_lingkungan }}</div>
+                            <span class="tbl-strong">{{ $s->nama_lingkungan }}</span>
                         </td>
                         <td>{{ \Carbon\Carbon::parse($s->tanggal)->locale('id')->isoFormat('D MMM YY') }}</td>
-                        <td style="text-align:right" class="tbl-num">Rp&nbsp;{{ number_format($s->total_nilai,0,',','.') }}</td>
+                        <td style="text-align:right" class="tbl-num">
+                            {{ number_format($s->total_berat, 2, ',', '.') }} {{ strtolower($s->satuan) }}
+                        </td>
+                        <td style="text-align:center">
+                            @if($s->belum_disetor_count == 0 && $s->sudah_disetor_count > 0)
+                                <span class="badge bg-success" style="font-size:0.75rem; font-weight:500;">Sudah disetor</span>
+                            @elseif($s->sudah_disetor_count > 0 && $s->belum_disetor_count > 0)
+                                <span class="badge bg-warning text-dark" style="font-size:0.75rem; font-weight:500;">Sebagian disetor</span>
+                            @else
+                                <span class="badge bg-light text-muted border" style="font-size:0.75rem; font-weight:500;">Belum disetor</span>
+                            @endif
+                        </td>
                     </tr>
                     @endforeach
                 </tbody>

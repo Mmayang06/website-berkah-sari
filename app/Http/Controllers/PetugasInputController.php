@@ -122,30 +122,34 @@ class PetugasInputController extends Controller
             return response()->json(['status' => 'error', 'message' => 'Lingkungan tidak valid.'], 422);
         }
 
-        $donatur = DB::table('donatur')->where('id_lingkungan', $lingkungan->id_lingkungan)->first();
-        if (!$donatur) {
-            $id_donatur = DB::table('donatur')->insertGetId([
-                'id_lingkungan' => $lingkungan->id_lingkungan,
-                'nama_donatur' => $lingkungan->nama_lingkungan,
+        $id_setoran = DB::transaction(function () use ($lingkungan, $request) {
+            $donatur = DB::table('donatur')->where('id_lingkungan', $lingkungan->id_lingkungan)->first();
+            if (!$donatur) {
+                $id_donatur = DB::table('donatur')->insertGetId([
+                    'id_lingkungan' => $lingkungan->id_lingkungan,
+                    'nama_donatur' => $lingkungan->nama_lingkungan,
+                ]);
+            } else {
+                $id_donatur = $donatur->id_donatur;
+            }
+
+            $id_setoran = DB::table('setoran_sampah')->insertGetId([
+                'id_donatur' => $id_donatur,
+                'id_user' => auth()->id() ?? 1,
+                'tanggal' => $request->tanggal,
+                'jumlah' => 1,
             ]);
-        } else {
-            $id_donatur = $donatur->id_donatur;
-        }
 
-        $id_setoran = DB::table('setoran_sampah')->insertGetId([
-            'id_donatur' => $id_donatur,
-            'id_user' => auth()->id() ?? 1,
-            'tanggal' => $request->tanggal,
-            'jumlah' => 1,
-        ]);
+            DB::table('detail_setoran')->insert([
+                'id_setoran' => $id_setoran,
+                'id_kategori' => $request->id_kategori,
+                'total' => $request->berat,
+                'harga_total' => 0,
+                'id_penyetoran' => null,
+            ]);
 
-        DB::table('detail_setoran')->insert([
-            'id_setoran' => $id_setoran,
-            'id_kategori' => $request->id_kategori,
-            'total' => $request->berat,
-            'harga_total' => 0,
-            'id_penyetoran' => null,
-        ]);
+            return $id_setoran;
+        });
 
         $kategori = DB::table('kategori_sampah')->where('id_kategori', $request->id_kategori)->first();
         $kelompok = $kategori ? $kategori->kelompok : 'Sampah';
@@ -185,8 +189,10 @@ class PetugasInputController extends Controller
             if ($kat) $kelompok = $kat->kelompok;
         }
 
-        DB::table('detail_setoran')->where('id_setoran', $id)->delete();
-        DB::table('setoran_sampah')->where('id_setoran', $id)->delete();
+        DB::transaction(function () use ($id) {
+            DB::table('detail_setoran')->where('id_setoran', $id)->delete();
+            DB::table('setoran_sampah')->where('id_setoran', $id)->delete();
+        });
 
         $today = date('Y-m-d');
         $rekapHariIni = DB::table('setoran_sampah as s')
