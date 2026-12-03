@@ -22,13 +22,6 @@
     </div>
 </div>
 
-@if(session('success'))
-    <div class="alert alert-success alert-dismissible fade show mb-3 shadow-sm" role="alert" style="border-radius: 8px; font-size: .85rem;">
-        <i class="fas fa-check-circle me-2"></i>{{ session('success') }}
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-    </div>
-@endif
-
 @if($errors->any())
     <div class="alert alert-danger alert-dismissible fade show mb-3 shadow-sm" role="alert" style="border-radius: 8px; font-size: .85rem;">
         <i class="fas fa-exclamation-triangle me-2"></i>

@@ -38,8 +38,11 @@ Route::prefix('ketua')->name('ketua.')->middleware(['auth', 'role:admin,ketua'])
     // Manajemen
     Route::get('/pengepul', [PengepulController::class, 'index'])->name('pengepul');
     Route::post('/pengepul', [PengepulController::class, 'store'])->name('pengepul.store');
+    Route::delete('/pengepul/{id}', [PengepulController::class, 'destroy'])->name('pengepul.destroy');
     Route::get('/katalog/{id?}', [PengepulController::class, 'katalog'])->name('katalog');
+    Route::post('/katalog/tambah-harga', [PengepulController::class, 'storeHarga'])->name('katalog.store-harga');
     Route::post('/katalog/update-harga', [PengepulController::class, 'updateHarga'])->name('katalog.update-harga');
+    Route::delete('/katalog/hapus-harga/{id}', [PengepulController::class, 'destroyHarga'])->name('katalog.destroy-harga');
 
     Route::get('/kategori-sampah', [KategoriSampahController::class, 'index'])->name('kategori-sampah');
     Route::post('/kategori-sampah', [KategoriSampahController::class, 'store'])->name('kategori-sampah.store');
@@ -101,8 +104,11 @@ Route::prefix('pengurus')->name('pengurus.')->middleware(['auth', 'role:pengurus
     // Manajemen
     Route::get('/pengepul', [PengepulController::class, 'index'])->name('pengepul');
     Route::post('/pengepul', [PengepulController::class, 'store'])->name('pengepul.store');
+    Route::delete('/pengepul/{id}', [PengepulController::class, 'destroy'])->name('pengepul.destroy');
     Route::get('/katalog/{id?}', [PengepulController::class, 'katalog'])->name('katalog');
+    Route::post('/katalog/tambah-harga', [PengepulController::class, 'storeHarga'])->name('katalog.store-harga');
     Route::post('/katalog/update-harga', [PengepulController::class, 'updateHarga'])->name('katalog.update-harga');
+    Route::delete('/katalog/hapus-harga/{id}', [PengepulController::class, 'destroyHarga'])->name('katalog.destroy-harga');
 
     Route::get('/kategori-sampah', [KategoriSampahController::class, 'index'])->name('kategori-sampah');
     Route::post('/kategori-sampah', [KategoriSampahController::class, 'store'])->name('kategori-sampah.store');

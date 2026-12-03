@@ -1,4 +1,4 @@
-﻿@extends('layouts.ketua')
+@extends('layouts.ketua')
 
 @section('title', 'Akun Saya - Admin')
 
@@ -25,9 +25,6 @@
                 
                 <input type="hidden" name="role" value="{{ auth()->user()->role }}">
                 
-                @if(session('sukses'))
-                    <div class="alert alert-success py-2">{{ session('sukses') }}</div>
-                @endif
                 @if($errors->any())
                     <div class="alert alert-danger py-2">
                         <ul class="mb-0">

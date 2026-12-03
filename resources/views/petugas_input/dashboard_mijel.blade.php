@@ -123,13 +123,21 @@
 @endsection
 
 @push('scripts')
+@include('partials.searchable-select')
 <script>
+    initSearchableSelect(document.getElementById('select-lingkungan'), 'Cari lingkungan...', 'Lingkungan tidak ditemukan.');
+
     $('#select-kategori').on('change', function() {
         var satuan = $('#select-kategori option:selected').data('satuan') || 'Liter';
         $('#lbl-satuan').text(satuan);
     });
 
     function showNotif(pesan, tipe) {
+        if (tipe === 'success' && typeof window.showActionToast === 'function') {
+            $('#alertBox').hide().empty();
+            window.showActionToast(pesan);
+            return;
+        }
         var html = `
             <div class="alert alert-${tipe} alert-dismissible fade show" role="alert">
                 ${pesan}
@@ -177,7 +185,7 @@
                     $('#rekap-berat').text(res.rekap.total_berat);
 
                     $('#input-berat').val('');
-                    $('#select-lingkungan').focus();
+                    $('#select-lingkungan').siblings('.ss-trigger').focus();
 
                     showNotif(res.message, 'success');
                 }

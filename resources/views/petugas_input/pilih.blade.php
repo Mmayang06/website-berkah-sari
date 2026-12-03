@@ -25,11 +25,6 @@
 
     .service-item .service-text h2 {
         color: var(--dark);
-        transition: .3s;
-    }
-
-    .service-item:hover .service-text h2 {
-        color: #FFFFFF !important;
     }
 </style>
 @endpush
@@ -37,13 +32,10 @@
 @section('content')
 
     <div class="container-xxl py-5">
-        <div class="container"></div>
+        <div class="container">
             <div class="row g-4 justify-content-center">
                 <div class="col-lg-4 col-md-6 wow fadeInUp" data-wow-delay="0.1s">
                     <a href="{{ route('petugas.dashboard_bs') }}" class="service-item rounded d-flex h-100 text-decoration-none">
-                        <div class="service-img rounded">
-                            <img class="img-fluid" src="{{ asset('img/service-1.jpg') }}" alt="">
-                        </div>
                         <div class="service-text rounded p-5">
                             <div class="btn-square rounded-circle mx-auto mb-3">
                                 <i class="fas fa-recycle fa-3x text-primary"></i>
@@ -54,9 +46,6 @@
                 </div>
                 <div class="col-lg-4 col-md-6 wow fadeInUp" data-wow-delay="0.3s">
                     <a href="{{ route('petugas.dashboard_mijel') }}" class="service-item rounded d-flex h-100 text-decoration-none">
-                        <div class="service-img rounded">
-                            <img class="img-fluid" src="{{ asset('img/service-2.jpg') }}" alt="">
-                        </div>
                         <div class="service-text rounded p-5">
                             <div class="btn-square rounded-circle mx-auto mb-3">
                                 <i class="fas fa-oil-can fa-3x text-primary"></i>

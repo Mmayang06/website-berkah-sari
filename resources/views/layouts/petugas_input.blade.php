@@ -504,9 +504,15 @@
     <!-- TOPBAR -->
     <header class="petugas-topbar">
         <div class="topbar-left">
-            <span class="topbar-brand">
-                <h1>@yield('brand_title', 'Silih Asih')</h1>
-            </span>
+            @if(request()->routeIs('petugas.dashboard_bs', 'petugas.dashboard_mijel'))
+                <a href="{{ route('petugas.pilih') }}" class="topbar-brand" title="Kembali ke Pilih Input">
+                    <h1>@yield('brand_title', 'Silih Asih')</h1>
+                </a>
+            @else
+                <span class="topbar-brand">
+                    <h1>@yield('brand_title', 'Silih Asih')</h1>
+                </span>
+            @endif
             @yield('topbar_action')
         </div>
 
@@ -582,7 +588,7 @@
     <script src="https://code.jquery.com/jquery-3.4.1.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.0.0/dist/js/bootstrap.bundle.min.js"></script>
 
-
+    @include('partials.toast-success')
 
     @stack('scripts')
 </body>

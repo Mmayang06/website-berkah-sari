@@ -5,12 +5,6 @@
 
 @section('content')
 
-@if(session('sukses'))
-<div class="alert alert-success alert-dismissible fade show py-2 px-3 mb-3" role="alert" style="font-size:0.85rem;">
-    <i class="fas fa-check-circle me-2"></i>{{ session('sukses') }}
-    <button type="button" class="btn-close py-2" data-bs-dismiss="alert"></button>
-</div>
-@endif
 @if(session('error'))
 <div class="alert alert-danger alert-dismissible fade show py-2 px-3 mb-3" role="alert" style="font-size:0.85rem;">
     <i class="fas fa-exclamation-circle me-2"></i>{{ session('error') }}

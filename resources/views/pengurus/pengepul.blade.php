@@ -8,9 +8,10 @@
 
     <div class="container-xxl py-5">
         <div class="container">
-            @if(session('success'))
-            <div class="alert alert-success alert-dismissible fade show mb-4 shadow-sm" role="alert">
-                <i class="fas fa-check-circle me-2"></i>{{ session('success') }}
+
+            @if(session('error'))
+            <div class="alert alert-danger alert-dismissible fade show mb-4 shadow-sm" role="alert">
+                <i class="fas fa-exclamation-triangle me-2"></i>{{ session('error') }}
                 <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
             </div>
             @endif
@@ -47,8 +48,14 @@
 
                             if (file_exists(public_path('img/icon/pengepul_' . $p->id_pengepul . '.jpg'))) {
                                 $imgSrc = asset('img/icon/pengepul_' . $p->id_pengepul . '.jpg');
+                            } elseif (file_exists(public_path('img/icon/pengepul_' . $p->id_pengepul . '.jpeg'))) {
+                                $imgSrc = asset('img/icon/pengepul_' . $p->id_pengepul . '.jpeg');
                             } elseif (file_exists(public_path('img/icon/pengepul_' . $p->id_pengepul . '.png'))) {
                                 $imgSrc = asset('img/icon/pengepul_' . $p->id_pengepul . '.png');
+                            } elseif (file_exists(public_path('img/icon/pengepul_' . $p->id_pengepul . '.svg'))) {
+                                $imgSrc = asset('img/icon/pengepul_' . $p->id_pengepul . '.svg');
+                            } elseif (file_exists(public_path('img/icon/pengepul_' . $p->id_pengepul . '.webp'))) {
+                                $imgSrc = asset('img/icon/pengepul_' . $p->id_pengepul . '.webp');
                             } elseif (str_contains($namaLower, 'bersinar')) {
                                 $imgSrc = asset('img/icon/bank-sampah-bersinar.jpg');
                             } elseif (str_contains($namaLower, 'great')) {
@@ -61,7 +68,15 @@
                         @endphp
                         <div class="col-lg-4 col-md-6 wow fadeInUp">
                             <div class="service-item rounded d-flex h-100">
-                                <div class="service-text rounded p-5">
+                                <div class="service-text rounded p-5 position-relative">
+                                    <button type="button"
+                                        class="btn-hapus-pengepul border-0 position-absolute"
+                                        style="top: 14px; right: 14px; width: 32px; height: 32px; border-radius: 8px; background-color: #fff5f5; color: #dc2626; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;"
+                                        data-id="{{ $p->id_pengepul }}"
+                                        data-nama="{{ $p->nama_pengepul }}"
+                                        title="Hapus Bank Sampah Induk">
+                                        <i class="fas fa-trash-alt" style="font-size: 0.85rem;"></i>
+                                    </button>
                                     <div class="btn-square rounded-circle mx-auto mb-3 bg-white shadow-sm overflow-hidden p-2 d-flex align-items-center justify-content-center">
                                         <img class="img-fluid rounded-circle" src="{{ $imgSrc }}" alt="{{ $p->nama_pengepul }}" style="{{ $fitStyle }}">
                                     </div>
@@ -167,27 +182,74 @@
         </div>
     </div>
 
+    <div class="modal fade" id="modalHapusPengepul" tabindex="-1" aria-labelledby="modalHapusPengepulLabel" aria-hidden="true" data-bs-backdrop="static">
+        <div class="modal-dialog modal-dialog-centered" style="max-width: 480px;">
+            <div class="modal-content modal-card-custom">
+                <div class="d-flex justify-content-between align-items-center mb-3 pb-3 border-bottom">
+                    <h5 class="card-title mb-0 d-flex align-items-center gap-2" id="modalHapusPengepulLabel" style="font-family: 'Jost', sans-serif; font-size: 1.15rem; color: var(--dark); font-weight: 700;">
+                        <i class="fas fa-trash-alt text-danger fs-5"></i>
+                        <span>Hapus Bank Sampah Induk</span>
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+
+                <form method="POST" id="formHapusPengepul">
+                    @csrf
+                    @method('DELETE')
+
+                    <div class="mb-4">
+                        <p class="mb-2" style="color: var(--dark); font-size: 0.92rem;">
+                            Apakah Anda yakin ingin menghapus mitra <strong id="hapusNamaPengepul"></strong>?
+                        </p>
+                        <div class="p-3 rounded" style="background-color: #fff5f5; border: 1px solid #fecaca; color: #991b1b; font-size: 0.82rem;">
+                            <i class="fas fa-exclamation-circle me-1"></i>
+                            Daftar harga katalog milik mitra ini juga akan ikut terhapus dan tindakan ini tidak dapat dibatalkan.
+                        </div>
+                    </div>
+
+                    <div class="d-flex justify-content-end gap-2 pt-3 border-top">
+                        <button type="button" class="btn-custom btn-custom-light" data-bs-dismiss="modal">Batal</button>
+                        <button type="submit" class="btn-custom text-white" style="background-color: #dc2626; border-color: #dc2626;">
+                            <i class="fas fa-trash-alt me-1"></i> Hapus Data
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
 @endsection
 
 @push('scripts')
 <script>
+    function showModalById(id) {
+        var modalEl = document.getElementById(id);
+        if (!modalEl) return;
+        var modal = bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl);
+        modal.show();
+    }
+
     document.addEventListener('DOMContentLoaded', function () {
         var btnTambah = document.getElementById('btnTambahPengepul');
-        var modalEl = document.getElementById('modalTambahPengepul');
-        
-        if (btnTambah && modalEl) {
+
+        if (btnTambah) {
             btnTambah.addEventListener('click', function (e) {
                 e.preventDefault();
-                var modal = bootstrap.Modal.getOrCreateInstance(modalEl);
-                modal.show();
+                showModalById('modalTambahPengepul');
             });
         }
 
+        document.querySelectorAll('.btn-hapus-pengepul').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                var id = this.dataset.id;
+                document.getElementById('hapusNamaPengepul').innerText = this.dataset.nama;
+                document.getElementById('formHapusPengepul').action = "{{ url('pengurus/pengepul') }}/" + id;
+                showModalById('modalHapusPengepul');
+            });
+        });
+
         @if($errors->any())
-        if (modalEl) {
-            var modal = bootstrap.Modal.getOrCreateInstance(modalEl);
-            modal.show();
-        }
+        showModalById('modalTambahPengepul');
         @endif
     });
 </script>
