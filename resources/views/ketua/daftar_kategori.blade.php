@@ -16,9 +16,11 @@
             <option value="{{ route('ketua.daftar-kategori', 'sampah') }}" {{ $jenis == 'sampah' ? 'selected' : '' }}>Bank Sampah</option>
             <option value="{{ route('ketua.daftar-kategori', 'minyak-jelantah') }}" {{ $jenis == 'minyak-jelantah' ? 'selected' : '' }}>Minyak Jelantah</option>
         </select>
-        <button type="button" class="btn-action-custom" data-bs-toggle="modal" data-bs-target="#modalTambahJenis" id="btnTambahJenis">
-            <i class="fas fa-plus"></i> Tambah Jenis Sampah
-        </button>
+        @if($jenis !== 'minyak-jelantah')
+            <button type="button" class="btn-action-custom" data-bs-toggle="modal" data-bs-target="#modalTambahJenis" id="btnTambahJenis">
+                <i class="fas fa-plus"></i> Tambah Jenis Sampah
+            </button>
+        @endif
     </div>
 </div>
 

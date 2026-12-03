@@ -122,7 +122,32 @@ class PetugasInputController extends Controller
             return response()->json(['status' => 'error', 'message' => 'Lingkungan tidak valid.'], 422);
         }
 
-        $id_setoran = DB::transaction(function () use ($lingkungan, $request) {
+        $result = DB::transaction(function () use ($lingkungan, $request) {
+            $existing = DB::table('detail_setoran as ds')
+                ->join('setoran_sampah as s', 'ds.id_setoran', '=', 's.id_setoran')
+                ->join('donatur as d', 's.id_donatur', '=', 'd.id_donatur')
+                ->where('d.id_lingkungan', $lingkungan->id_lingkungan)
+                ->whereDate('s.tanggal', $request->tanggal)
+                ->where('ds.id_kategori', $request->id_kategori)
+                ->whereNull('ds.id_penyetoran')
+                ->select('ds.id_detail', 'ds.id_setoran', 'ds.total')
+                ->orderBy('ds.id_detail', 'asc')
+                ->lockForUpdate()
+                ->first();
+
+            if ($existing) {
+                $newTotal = (float) $existing->total + (float) $request->berat;
+                DB::table('detail_setoran')
+                    ->where('id_detail', $existing->id_detail)
+                    ->update(['total' => $newTotal]);
+
+                return [
+                    'id_setoran' => $existing->id_setoran,
+                    'berat_total' => $newTotal,
+                    'merged' => true,
+                ];
+            }
+
             $donatur = DB::table('donatur')->where('id_lingkungan', $lingkungan->id_lingkungan)->first();
             if (!$donatur) {
                 $id_donatur = DB::table('donatur')->insertGetId([
@@ -148,9 +173,14 @@ class PetugasInputController extends Controller
                 'id_penyetoran' => null,
             ]);
 
-            return $id_setoran;
+            return [
+                'id_setoran' => $id_setoran,
+                'berat_total' => (float) $request->berat,
+                'merged' => false,
+            ];
         });
 
+        $id_setoran = $result['id_setoran'];
         $kategori = DB::table('kategori_sampah')->where('id_kategori', $request->id_kategori)->first();
         $kelompok = $kategori ? $kategori->kelompok : 'Sampah';
 
@@ -164,14 +194,17 @@ class PetugasInputController extends Controller
 
         return response()->json([
             'status' => 'success',
-            'message' => 'Data setoran berhasil disimpan!',
+            'message' => $result['merged']
+                ? 'Setoran berhasil digabungkan & dijumlahkan ke data yang sudah ada!'
+                : 'Data setoran berhasil disimpan!',
             'data' => [
                 'id_setoran' => $id_setoran,
                 'tanggal' => date('d M Y', strtotime($request->tanggal)),
                 'nama_lingkungan' => $lingkungan->nama_lingkungan,
                 'jenis_sampah' => $kategori->jenis ?? '-',
                 'satuan' => $kategori->satuan ?? 'kg',
-                'berat' => number_format($request->berat, 2, ',', '.'),
+                'berat' => number_format($result['berat_total'], 2, ',', '.'),
+                'merged' => $result['merged'],
             ],
             'rekap' => [
                 'total_transaksi' => $rekapHariIni->total_transaksi ?? 0,

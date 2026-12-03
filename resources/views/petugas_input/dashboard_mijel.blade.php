@@ -39,6 +39,8 @@
 
             <form id="formQuickEntry">
                 @csrf
+                <input type="hidden" id="select-kategori" name="id_kategori" value="{{ $kategori->first()->id_kategori ?? '' }}">
+
                 <div class="mb-3">
                     <label for="input-tanggal" class="form-label-custom">Tanggal Setoran</label>
                     <input type="date" class="form-control-custom" id="input-tanggal" name="tanggal" value="{{ date('Y-m-d') }}" required>
@@ -50,18 +52,6 @@
                         <option value="">Pilih Lingkungan</option>
                         @foreach($daftarLingkungan as $l)
                             <option value="{{ $l->id_lingkungan }}">{{ $l->nama_lingkungan }}</option>
-                        @endforeach
-                    </select>
-                </div>
-
-                <div class="mb-3">
-                    <label for="select-kategori" class="form-label-custom">Jenis Minyak</label>
-                    <select class="form-select-custom" id="select-kategori" name="id_kategori" required>
-                        <option value="" data-satuan="Liter">Pilih Jenis Minyak</option>
-                        @foreach($kategori as $k)
-                            <option value="{{ $k->id_kategori }}" data-satuan="{{ $k->satuan }}" {{ $loop->first ? 'selected' : '' }}>
-                                {{ $k->jenis }} ({{ $k->satuan }})
-                            </option>
                         @endforeach
                     </select>
                 </div>
@@ -90,7 +80,6 @@
                         <tr>
                             <th style="width: 40px;">No</th>
                             <th>Lingkungan</th>
-                            <th>Jenis Minyak</th>
                             <th style="text-align: right;">Volume</th>
                         </tr>
                     </thead>
@@ -101,14 +90,13 @@
                                 <td>
                                     <div class="fw-bold text-dark">{{ $row->nama_lingkungan }}</div>
                                 </td>
-                                <td>{{ $row->jenis_sampah }}</td>
                                 <td style="text-align: right;" class="fw-bold">
                                     {{ number_format($row->berat, 2, ',', '.') }} {{ $row->satuan }}
                                 </td>
                             </tr>
                         @empty
                             <tr id="row-empty">
-                                <td colspan="4" class="text-center py-4 text-muted">
+                                <td colspan="3" class="text-center py-4 text-muted">
                                     Belum ada data setoran hari ini.
                                 </td>
                             </tr>
@@ -126,11 +114,6 @@
 @include('partials.searchable-select')
 <script>
     initSearchableSelect(document.getElementById('select-lingkungan'), 'Cari lingkungan...', 'Lingkungan tidak ditemukan.');
-
-    $('#select-kategori').on('change', function() {
-        var satuan = $('#select-kategori option:selected').data('satuan') || 'Liter';
-        $('#lbl-satuan').text(satuan);
-    });
 
     function showNotif(pesan, tipe) {
         if (tipe === 'success' && typeof window.showActionToast === 'function') {
@@ -169,18 +152,23 @@
                 if (res.status === 'success') {
                     $('#row-empty').remove();
 
+                    var existingRow = $('#row-' + res.data.id_setoran);
+                    var noCol = existingRow.length ? existingRow.find('td:first').text() : '•';
                     var barisBaru = `
                         <tr id="row-${res.data.id_setoran}">
-                            <td>•</td>
+                            <td>${noCol}</td>
                             <td>
                                 <div class="fw-bold text-dark">${res.data.nama_lingkungan}</div>
                             </td>
-                            <td>${res.data.jenis_sampah}</td>
                             <td style="text-align: right;" class="fw-bold">${res.data.berat} ${res.data.satuan}</td>
                         </tr>
                     `;
 
-                    $('#tblSetoranHariIni tbody').prepend(barisBaru);
+                    if (existingRow.length) {
+                        existingRow.replaceWith(barisBaru);
+                    } else {
+                        $('#tblSetoranHariIni tbody').prepend(barisBaru);
+                    }
 
                     $('#rekap-berat').text(res.rekap.total_berat);
 

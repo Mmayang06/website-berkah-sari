@@ -170,9 +170,11 @@
                 if (res.status === 'success') {
                     $('#row-empty').remove();
 
+                    var existingRow = $('#row-' + res.data.id_setoran);
+                    var noCol = existingRow.length ? existingRow.find('td:first').text() : '•';
                     var barisBaru = `
                         <tr id="row-${res.data.id_setoran}">
-                            <td>•</td>
+                            <td>${noCol}</td>
                             <td>
                                 <div class="fw-bold text-dark">${res.data.nama_lingkungan}</div>
                             </td>
@@ -181,7 +183,11 @@
                         </tr>
                     `;
 
-                    $('#tblSetoranHariIni tbody').prepend(barisBaru);
+                    if (existingRow.length) {
+                        existingRow.replaceWith(barisBaru);
+                    } else {
+                        $('#tblSetoranHariIni tbody').prepend(barisBaru);
+                    }
 
                     $('#rekap-berat').text(res.rekap.total_berat);
 
