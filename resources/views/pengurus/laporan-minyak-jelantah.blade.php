@@ -178,8 +178,10 @@
     </div>
 
     <div class="table-footer-control">
-        <span class="table-pagination-info">Menampilkan {{ count($items) }} data</span>
-        <div></div>
+        <span class="table-pagination-info" id="laporanPageInfo">Menampilkan {{ count($items) }} data</span>
+        <nav aria-label="Page navigation">
+            <ul class="pagination mb-0 gap-1" id="laporanPagination"></ul>
+        </nav>
     </div>
 </div>
 
@@ -210,11 +212,12 @@
         });
     }
 
-    document.getElementById('searchTbl').addEventListener('keyup', function() {
-        var val = this.value.toLowerCase();
-        document.querySelectorAll('#tblLaporan tbody tr').forEach(function(row) {
-            row.style.display = row.textContent.toLowerCase().includes(val) ? '' : 'none';
-        });
+    initSparkPagination({
+        tableId: 'tblLaporan',
+        paginationId: 'laporanPagination',
+        infoId: 'laporanPageInfo',
+        searchInputId: 'searchTbl',
+        itemLabel: 'data'
     });
 </script>
 @endpush

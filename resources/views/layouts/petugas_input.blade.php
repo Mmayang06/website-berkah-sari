@@ -488,8 +488,48 @@
             display: flex;
             align-items: center;
             justify-content: space-between;
-            font-size: .8rem;
+            flex-wrap: wrap;
+            gap: 1rem;
+            font-size: .83rem;
             color: #6C7E75;
+        }
+        .table-pagination-info {
+            font-size: .83rem;
+            color: #6C7E75;
+            font-family: 'Open Sans', sans-serif;
+        }
+        .table-footer-control .pagination .page-link {
+            border-radius: 8px;
+            color: var(--dark);
+            font-size: .82rem;
+            font-weight: 600;
+            padding: .35rem .7rem;
+            background: #F8FAF9;
+            border: none;
+        }
+        .table-footer-control .pagination .page-item.active .page-link {
+            background: var(--primary);
+            color: #fff;
+        }
+        .table-footer-control .pagination .page-item.disabled .page-link {
+            opacity: .45;
+            pointer-events: none;
+        }
+        tr.spark-search-hidden,
+        tr.spark-page-hidden {
+            display: none;
+        }
+        .card-spark {
+            background: #FFFFFF;
+            border: 1px solid rgba(15, 66, 41, 0.08);
+            border-radius: 16px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.02);
+            transition: all 0.25s ease;
+        }
+        .card-spark-hover:hover {
+            box-shadow: 0 8px 24px rgba(5, 28, 18, 0.06);
+            border-color: rgba(52, 142, 56, 0.25);
+            transform: translateY(-2px);
         }
     </style>
 
@@ -517,39 +557,6 @@
         </div>
 
         <div class="topbar-right">
-
-
-
-            <!-- Notifikasi -->
-            <div class="dropdown">
-                <button class="topbar-icon-btn" id="btnNotifPetugas" data-bs-toggle="dropdown" title="Notifikasi">
-                    <i class="fas fa-bell"></i>
-                    <span class="notif-badge"></span>
-                </button>
-                <div class="dropdown-menu dropdown-menu-end notif-dropdown" aria-labelledby="btnNotifPetugas">
-                    <div class="notif-header">
-                        <span>Notifikasi</span>
-                        <a href="#">Tandai semua dibaca</a>
-                    </div>
-                    <div class="notif-item">
-                        <div class="notif-icon"><i class="fas fa-clipboard-check"></i></div>
-                        <div class="notif-text">
-                            <p>Data berhasil disimpan</p>
-                            <small>5 menit yang lalu</small>
-                        </div>
-                    </div>
-                    <div class="notif-item">
-                        <div class="notif-icon"><i class="fas fa-info-circle"></i></div>
-                        <div class="notif-text">
-                            <p>Pengingat input data harian</p>
-                            <small>1 jam yang lalu</small>
-                        </div>
-                    </div>
-                    <div class="notif-footer">
-                        <a href="#">Lihat Semua Notifikasi</a>
-                    </div>
-                </div>
-            </div>
 
             <!-- Akun (kotak hijau) — profil dipindahkan ke dalam -->
             <div class="dropdown h-100">
@@ -589,6 +596,7 @@
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.0.0/dist/js/bootstrap.bundle.min.js"></script>
 
     @include('partials.toast-success')
+    @include('partials.table-pagination')
 
     @stack('scripts')
 </body>

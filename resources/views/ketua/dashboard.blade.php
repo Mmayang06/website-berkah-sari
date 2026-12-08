@@ -40,11 +40,12 @@
         margin: 10px 0 6px;
     }
     .metric-change {
-        font-size: 0.75rem;
+        font-size: 0.73rem;
         font-weight: 600;
         display: flex;
         align-items: center;
         gap: 4px;
+        white-space: nowrap;
     }
     .metric-change.up { color: var(--primary); }
 
@@ -118,63 +119,11 @@
     .bar.b2 { background: var(--primary); }
     .bar-label { font-size: 0.68rem; color: #aab4ab; margin-top: 5px; }
 
-    .tbl-card {
-        background: #fff;
-        border-radius: 12px;
-        box-shadow: 0 2px 20px rgba(0,0,0,.06);
-        overflow: hidden;
-    }
-    .tbl-head {
-        padding: 18px 22px;
-        border-bottom: 1px solid #f0f5f0;
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-    }
-    .tbl-title {
-        font-family: 'Jost', sans-serif;
-        font-weight: 700;
-        font-size: 0.95rem;
-        color: var(--dark);
-        margin: 0;
-    }
-
-    table.dash-tbl { width: 100%; border-collapse: collapse; }
-    table.dash-tbl th {
-        padding: 10px 16px;
-        font-size: 0.72rem;
-        font-weight: 600;
-        text-transform: uppercase;
-        letter-spacing: .6px;
-        color: #aab4ab;
-        border-bottom: 1px solid #f0f5f0;
-        text-align: left;
-    }
-    table.dash-tbl td {
-        padding: 11px 16px;
-        font-size: 0.83rem;
-        color: var(--secondary);
-        border-bottom: 1px solid #f0f5f0;
-        vertical-align: middle;
-    }
-    table.dash-tbl tr:last-child td { border-bottom: none; }
-    table.dash-tbl tbody tr:hover td { background: #fafff8; }
-    .tbl-strong { font-weight: 600; color: var(--dark); }
-    .tbl-num { font-family: 'Jost', sans-serif; font-weight: 600; color: var(--dark); }
-
-    .empty-ph {
-        padding: 36px;
-        text-align: center;
-        color: #ccc;
-        font-size: 0.83rem;
-    }
-
     @media (max-width: 1200px) {
         .metric-row { grid-template-columns: repeat(3, 1fr); }
     }
     @media (max-width: 768px) {
         .metric-row { grid-template-columns: 1fr; }
-        .mid-row { grid-template-columns: 1fr; }
     }
 </style>
 @endpush
@@ -230,7 +179,7 @@
                 </div>
                 <div class="metric-change up">
                     <i class="fas fa-check-circle" style="font-size:.65rem"></i>
-                    Setelah potongan biaya operasional
+                    Setelah potongan ops
                 </div>
             </div>
 
@@ -244,7 +193,7 @@
                 </div>
                 <div class="metric-change up">
                     <i class="fas fa-cogs" style="font-size:.65rem"></i>
-                    Sisa dana 10% setelah pengeluaran
+                    Sisa dana 10% ops
                 </div>
             </div>
 
@@ -257,59 +206,17 @@
                 </div>
                 <div class="metric-change up">
                     <i class="fas fa-wallet" style="font-size:.65rem"></i>
-                    Total tabungan seluruh lingkungan
+                    Seluruh lingkungan
                 </div>
             </div>
         </div>
     </div>
 
-    <div class="mid-row">
-        <div class="tbl-card">
-            <div class="tbl-head">
-                <p class="tbl-title">Setoran Terbaru</p>
-                <span style="color:#bbb; font-size:1.1rem;">···</span>
-            </div>
-            @if(count($setoran_terbaru) > 0)
-            <table class="dash-tbl">
-                <thead>
-                    <tr>
-                        <th>Lingkungan</th>
-                        <th>Tanggal</th>
-                        <th style="text-align:right">Total</th>
-                        <th style="text-align:center">Status</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach($setoran_terbaru as $s)
-                    <tr>
-                        <td>
-                            <span class="tbl-strong">{{ $s->nama_lingkungan }}</span>
-                        </td>
-                        <td>{{ \Carbon\Carbon::parse($s->tanggal)->locale('id')->isoFormat('D MMM YY') }}</td>
-                        <td style="text-align:right" class="tbl-num">
-                            {{ number_format($s->total_berat, 2, ',', '.') }} {{ strtolower($s->satuan) }}
-                        </td>
-                        <td style="text-align:center">
-                            @if($s->belum_disetor_count == 0 && $s->sudah_disetor_count > 0)
-                                <span class="badge bg-success" style="font-size:0.75rem; font-weight:500;">Sudah disetor</span>
-                            @elseif($s->sudah_disetor_count > 0 && $s->belum_disetor_count > 0)
-                                <span class="badge bg-warning text-dark" style="font-size:0.75rem; font-weight:500;">Sebagian disetor</span>
-                            @else
-                                <span class="badge bg-light text-muted border" style="font-size:0.75rem; font-weight:500;">Belum disetor</span>
-                            @endif
-                        </td>
-                    </tr>
-                    @endforeach
-                </tbody>
-            </table>
-            @else
-            <div class="empty-ph">
-                <i class="fas fa-inbox" style="display:block;font-size:1.8rem;opacity:.25;margin-bottom:8px;color:var(--primary)"></i>
-                Belum ada data setoran.
-            </div>
-            @endif
-        </div>
-    </div>
+    @include('partials.dashboard-setoran-terbaru', [
+        'setoran_terbaru' => $setoran_terbaru,
+        'bulan' => $bulan,
+        'penyetoranRoute' => route('ketua.penyetoran'),
+    ])
 
 </div>
 @endsection

@@ -769,6 +769,27 @@
             color: #6C7E75;
             font-family: 'Open Sans', sans-serif;
         }
+        .table-footer-control .pagination .page-link {
+            border-radius: 8px;
+            color: var(--dark);
+            font-size: .82rem;
+            font-weight: 600;
+            padding: .35rem .7rem;
+            background: #F8FAF9;
+            border: none;
+        }
+        .table-footer-control .pagination .page-item.active .page-link {
+            background: var(--primary);
+            color: #fff;
+        }
+        .table-footer-control .pagination .page-item.disabled .page-link {
+            opacity: .45;
+            pointer-events: none;
+        }
+        tr.spark-search-hidden,
+        tr.spark-page-hidden {
+            display: none;
+        }
         .empty-ph {
             padding: 48px;
             text-align: center;
@@ -800,6 +821,84 @@
         .badge-table.pending::before { background: #F97316; }
         .badge-table.purple { background: rgba(139, 92, 246, .1); color: #8B5CF6; }
         .badge-table.purple::before { background: #8B5CF6; }
+        .badge-table.failed { background: rgba(239, 68, 68, .1); color: #EF4444; }
+        .badge-table.failed::before { background: #EF4444; }
+        .badge-table.info { background: rgba(59, 130, 246, .1); color: #3B82F6; }
+        .badge-table.info::before { background: #3B82F6; }
+        .table-btn-action.delete:hover {
+            background-color: #EF4444;
+            border-color: #EF4444;
+            color: #fff;
+        }
+
+        /* Spark Admin Cards & KPI Stats */
+        .card-spark {
+            background: #FFFFFF;
+            border: 1px solid rgba(15, 66, 41, 0.08);
+            border-radius: 16px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.02);
+            transition: all 0.25s ease;
+        }
+        .card-spark-hover:hover {
+            box-shadow: 0 8px 24px rgba(5, 28, 18, 0.06);
+            border-color: rgba(52, 142, 56, 0.25);
+            transform: translateY(-2px);
+        }
+        .card-stat {
+            padding: 1.5rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+            height: 100%;
+        }
+        .stat-label {
+            color: #6C7E75;
+            font-size: 0.85rem;
+            font-weight: 600;
+            font-family: 'Open Sans', sans-serif;
+        }
+        .stat-value {
+            font-size: 1.85rem;
+            font-weight: 700;
+            color: var(--dark);
+            line-height: 1.2;
+            font-family: 'Jost', sans-serif;
+            letter-spacing: -0.02em;
+        }
+        .stat-icon-pill {
+            width: 38px;
+            height: 38px;
+            border-radius: 10px;
+            background: #F4F6F5;
+            color: #072F1F;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.95rem;
+            flex-shrink: 0;
+        }
+        .trend-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.3rem;
+            padding: 0.25rem 0.65rem;
+            border-radius: 50rem;
+            font-size: 0.75rem;
+            font-weight: 600;
+            font-family: 'Open Sans', sans-serif;
+        }
+        .trend-badge.up {
+            background: rgba(34, 197, 94, 0.12);
+            color: #16A34A;
+        }
+        .trend-badge.down {
+            background: rgba(249, 115, 22, 0.12);
+            color: #EA580C;
+        }
+        .trend-badge.neutral {
+            background: #F4F6F5;
+            color: #6C7E75;
+        }
 
         @page {
             size: A5 portrait;
@@ -872,6 +971,9 @@
                 white-space: normal !important;
                 font-size: 0.65rem !important;
             }
+            tr.spark-page-hidden {
+                display: table-row !important;
+            }
         }
 
     </style>
@@ -885,53 +987,12 @@
 
     <header class="admin-topbar">
         <div class="topbar-left">
-            <button class="topbar-toggle" id="adminSidebarToggle"
-                onclick="document.getElementById('adminSidebar').classList.toggle('show')">
-                <i class="fas fa-bars fs-5"></i>
-            </button>
             <a href="{{ route('ketua.dashboard') }}" class="topbar-brand">
                 <h1>Silih Asih</h1>
             </a>
         </div>
 
         <div class="topbar-right">
-
-            <div class="dropdown">
-                <button class="topbar-icon-btn" id="btnNotifications" data-bs-toggle="dropdown" title="Notifikasi">
-                    <i class="fas fa-bell"></i>
-                    <span class="notif-badge"></span>
-                </button>
-                <div class="dropdown-menu dropdown-menu-end notif-dropdown" aria-labelledby="btnNotifications">
-                    <div class="notif-header">
-                        <span>Notifikasi</span>
-                        <a href="#">Tandai semua dibaca</a>
-                    </div>
-                    <div class="notif-item">
-                        <div class="notif-icon"><i class="fas fa-file-invoice"></i></div>
-                        <div class="notif-text">
-                            <p>Pesanan baru masuk</p>
-                            <small>2 menit yang lalu</small>
-                        </div>
-                    </div>
-                    <div class="notif-item">
-                        <div class="notif-icon"><i class="fas fa-user-plus"></i></div>
-                        <div class="notif-text">
-                            <p>Pengguna baru terdaftar</p>
-                            <small>1 jam yang lalu</small>
-                        </div>
-                    </div>
-                    <div class="notif-item">
-                        <div class="notif-icon"><i class="fas fa-exclamation-circle"></i></div>
-                        <div class="notif-text">
-                            <p>Laporan mingguan tersedia</p>
-                            <small>3 jam yang lalu</small>
-                        </div>
-                    </div>
-                    <div class="notif-footer">
-                        <a href="#">Lihat Semua Notifikasi</a>
-                    </div>
-                </div>
-            </div>
 
             <div class="dropdown h-100">
                 <div class="topbar-btn d-none d-lg-flex h-100" data-bs-toggle="dropdown" id="profileDropdown"
@@ -1016,6 +1077,7 @@
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.0.0/dist/js/bootstrap.bundle.min.js"></script>
 
     @include('partials.toast-success')
+    @include('partials.table-pagination')
 
     @stack('scripts')
 </body>

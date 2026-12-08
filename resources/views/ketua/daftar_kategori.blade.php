@@ -77,8 +77,10 @@
     </div>
 
     <div class="table-footer-control">
-        <span id="infoTotal">Menampilkan {{ count($kategori) }} data</span>
-        <span>Kategori: <strong>{{ $title_kategori }}</strong></span>
+        <span class="table-pagination-info" id="infoTotal">Menampilkan {{ count($kategori) }} kategori</span>
+        <nav aria-label="Page navigation">
+            <ul class="pagination mb-0 gap-1" id="kategoriPagination"></ul>
+        </nav>
     </div>
 </div>
 
@@ -125,20 +127,13 @@
 
 @push('scripts')
 <script>
-    document.getElementById('searchKategori').addEventListener('keyup', function() {
-        let val = this.value.toLowerCase();
-        let rows = document.querySelectorAll('#tblKategori tbody tr');
-        let visible = 0;
-        rows.forEach(function(r) {
-            let text = r.innerText.toLowerCase();
-            if (text.includes(val)) {
-                r.style.display = '';
-                visible++;
-            } else {
-                r.style.display = 'none';
-            }
-        });
-        document.getElementById('infoTotal').innerText = 'Menampilkan ' + visible + ' data';
+    initSparkPagination({
+        tableId: 'tblKategori',
+        paginationId: 'kategoriPagination',
+        infoId: 'infoTotal',
+        searchInputId: 'searchKategori',
+        itemLabel: 'kategori',
+        noMatchText: 'Kategori tidak ditemukan.'
     });
 
     document.addEventListener('DOMContentLoaded', function () {

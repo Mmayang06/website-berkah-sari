@@ -161,7 +161,10 @@
     </div>
 
     <div class="table-footer-control">
-        <span class="table-pagination-info">Menampilkan {{ count($mutasi) }} transaksi mutasi</span>
+        <span class="table-pagination-info" id="rekonsiliasiPageInfo">Menampilkan {{ count($mutasi) }} transaksi mutasi</span>
+        <nav aria-label="Page navigation">
+            <ul class="pagination mb-0 gap-1" id="rekonsiliasiPagination"></ul>
+        </nav>
     </div>
 </div>
 
@@ -169,11 +172,12 @@
 
 @push('scripts')
 <script>
-    document.getElementById('searchTbl').addEventListener('keyup', function() {
-        var val = this.value.toLowerCase();
-        document.querySelectorAll('#tblRekonsiliasi tbody tr').forEach(function(row) {
-            row.style.display = row.textContent.toLowerCase().includes(val) ? '' : 'none';
-        });
+    initSparkPagination({
+        tableId: 'tblRekonsiliasi',
+        paginationId: 'rekonsiliasiPagination',
+        infoId: 'rekonsiliasiPageInfo',
+        searchInputId: 'searchTbl',
+        itemLabel: 'transaksi mutasi'
     });
 </script>
 @endpush

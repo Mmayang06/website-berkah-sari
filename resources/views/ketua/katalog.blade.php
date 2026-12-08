@@ -113,8 +113,10 @@
     </div>
 
     <div class="table-footer-control">
-        <span id="infoTotal">Menampilkan {{ count($katalog) }} data</span>
-        <span>Mitra: <strong>{{ $pengepul->nama_pengepul ?? '-' }}</strong></span>
+        <span class="table-pagination-info" id="infoTotal">Menampilkan {{ count($katalog) }} data harga</span>
+        <nav aria-label="Page navigation">
+            <ul class="pagination mb-0 gap-1" id="katalogPagination"></ul>
+        </nav>
     </div>
 </div>
 
@@ -289,20 +291,13 @@
         modal.show();
     }
 
-    document.getElementById('searchKatalog').addEventListener('keyup', function() {
-        let val = this.value.toLowerCase();
-        let rows = document.querySelectorAll('#tblKatalog tbody tr');
-        let visible = 0;
-        rows.forEach(function(r) {
-            let text = r.innerText.toLowerCase();
-            if (text.includes(val)) {
-                r.style.display = '';
-                visible++;
-            } else {
-                r.style.display = 'none';
-            }
-        });
-        document.getElementById('infoTotal').innerText = 'Menampilkan ' + visible + ' data';
+    initSparkPagination({
+        tableId: 'tblKatalog',
+        paginationId: 'katalogPagination',
+        infoId: 'infoTotal',
+        searchInputId: 'searchKatalog',
+        itemLabel: 'data harga',
+        noMatchText: 'Data harga tidak ditemukan.'
     });
 
     var btnTambahHarga = document.getElementById('btnTambahHarga');

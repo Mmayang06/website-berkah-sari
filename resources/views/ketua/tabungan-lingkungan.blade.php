@@ -149,7 +149,10 @@
     </div>
 
     <div class="table-footer-control">
-        <span class="table-pagination-info">Menampilkan {{ count($items) }} lingkungan</span>
+        <span class="table-pagination-info" id="tabunganPageInfo">Menampilkan {{ count($items) }} lingkungan</span>
+        <nav aria-label="Page navigation">
+            <ul class="pagination mb-0 gap-1" id="tabunganPagination"></ul>
+        </nav>
     </div>
 </div>
 
@@ -168,11 +171,13 @@
         selectEl.form.submit();
     }
 
-    document.getElementById('searchTbl').addEventListener('keyup', function() {
-        var val = this.value.toLowerCase();
-        document.querySelectorAll('#tblTabungan tbody tr').forEach(function(row) {
-            row.style.display = row.textContent.toLowerCase().includes(val) ? '' : 'none';
-        });
+    initSparkPagination({
+        tableId: 'tblTabungan',
+        paginationId: 'tabunganPagination',
+        infoId: 'tabunganPageInfo',
+        searchInputId: 'searchTbl',
+        itemLabel: 'lingkungan',
+        noMatchText: 'Lingkungan tidak ditemukan.'
     });
 </script>
 @endpush

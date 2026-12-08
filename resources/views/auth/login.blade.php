@@ -28,12 +28,16 @@
             display: flex;
             flex-direction: column;
             font-family: 'Open Sans', sans-serif;
-            background: var(--light);
+            background: #F4F6F5;
+            position: relative;
+            overflow-x: hidden;
         }
 
         .topbar-strip {
             background: var(--dark);
             height: 12px;
+            position: relative;
+            z-index: 2;
         }
 
         .topbar {
@@ -44,6 +48,8 @@
             padding: 0 48px;
             height: 64px;
             box-shadow: 0 0 30px rgba(0, 0, 0, .06);
+            position: relative;
+            z-index: 2;
         }
 
         .topbar .brand {
@@ -62,109 +68,149 @@
             color: var(--dark);
         }
 
+        /* Spark Admin Login Canvas & Ambient Shapes */
         .login-wrap {
             flex: 1;
             display: flex;
             align-items: center;
             justify-content: center;
-            padding: 12px;
+            padding: 2rem 1.25rem;
+            position: relative;
+            overflow: hidden;
         }
+
+        .login-bg-shape {
+            position: absolute;
+            width: 520px;
+            height: 520px;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(180, 241, 5, 0.14) 0%, rgba(52, 142, 56, 0.04) 55%, rgba(244, 246, 245, 0) 72%);
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        .login-bg-shape-1 { top: -180px; right: -120px; }
+        .login-bg-shape-2 { bottom: -200px; left: -140px; }
 
         .login-card {
             width: 100%;
-            max-width: 440px;
-            background: #fff;
-            border-radius: 16px;
-            padding: 40px 40px 36px;
-            box-shadow: 0 10px 40px rgba(15, 66, 41, .12);
+            max-width: 430px;
+            background: #FFFFFF;
+            border-radius: 24px;
+            border: 1px solid rgba(15, 66, 41, 0.08);
+            padding: 2.5rem;
+            box-shadow: 0 20px 45px rgba(5, 28, 18, 0.06);
+            position: relative;
+            z-index: 1;
         }
 
         .login-card h1 {
             font-family: 'Jost', sans-serif;
             font-weight: 700;
-            font-size: 30px;
+            font-size: 1.75rem;
             text-align: center;
-            margin: 0 0 8px;
-            color: var(--dark);
+            margin: 0 0 6px;
+            color: #051C12;
         }
 
         .login-card .subtitle {
             text-align: center;
-            color: var(--secondary);
-            font-size: 14px;
-            margin: 0 0 28px;
+            color: #6C7E75;
+            font-size: 0.9rem;
+            margin: 0 0 1.75rem;
         }
 
         label {
             display: block;
-            font-size: 14px;
+            font-size: 0.84rem;
             font-weight: 600;
-            margin-bottom: 6px;
-            color: var(--dark);
+            margin-bottom: 0.45rem;
+            color: #051C12;
         }
 
-        .field { margin-bottom: 20px; position: relative; }
+        .field { margin-bottom: 1.25rem; position: relative; }
 
         .field input {
             width: 100%;
-            padding: 12px 14px;
-            font-size: 15px;
+            padding: 0.78rem 1rem;
+            font-size: 0.92rem;
             font-family: inherit;
-            border: 1px solid #cfe3d1;
-            border-radius: 8px;
-            background: var(--light);
+            border: 1px solid rgba(15, 66, 41, 0.14);
+            border-radius: 12px;
+            background: #F4F6F5;
+            color: #051C12;
             outline: none;
-            transition: border-color .2s, box-shadow .2s;
+            transition: all 0.2s ease;
+        }
+
+        .field input::placeholder {
+            color: #8c9b93;
         }
 
         .field input:focus {
             border-color: var(--primary);
-            box-shadow: 0 0 0 3px rgba(52, 142, 56, .2);
-            background: #fff;
+            box-shadow: 0 0 0 4px rgba(52, 142, 56, 0.12);
+            background: #FFFFFF;
         }
 
         .field.has-toggle input { padding-right: 46px; }
 
         .toggle-pass {
             position: absolute;
-            right: 12px;
-            top: 38px;
+            right: 14px;
+            top: 39px;
             background: none;
             border: 0;
-            color: #6c757d;
+            color: #6C7E75;
             font-size: 18px;
             cursor: pointer;
             padding: 0;
         }
 
-        .toggle-pass:hover { color: var(--primary); }
+        .toggle-pass:hover { color: #051C12; }
 
         .btn-login {
             width: 100%;
-            padding: 13px;
+            padding: 0.85rem 1.25rem;
             border: 0;
-            border-radius: 8px;
-            background: var(--primary);
-            color: #fff;
+            border-radius: 12px;
+            background: #072F1F;
+            color: #FFFFFF;
             font-family: 'Jost', sans-serif;
-            font-size: 16px;
+            font-size: 1rem;
             font-weight: 600;
             cursor: pointer;
-            transition: background .2s;
+            transition: all 0.2s ease;
+            margin-top: 0.35rem;
         }
 
-        .btn-login:hover { background: var(--dark); }
+        .btn-login:hover {
+            background: #051C12;
+            box-shadow: 0 6px 18px rgba(5, 28, 18, 0.18);
+        }
+
+        .btn-login:active { transform: scale(0.99); }
 
         .alert {
-            background: #fdecea;
-            color: #b02a37;
-            border-radius: 8px;
-            padding: 10px 14px;
-            font-size: 14px;
-            margin-bottom: 20px;
+            background: rgba(239, 68, 68, 0.1);
+            color: #DC2626;
+            border: 1px solid rgba(239, 68, 68, 0.2);
+            border-radius: 10px;
+            padding: 0.75rem 1rem;
+            font-size: 0.85rem;
+            margin-bottom: 1.25rem;
         }
 
-        .alert.info { background: var(--light); color: var(--dark); }
+        .alert.info {
+            background: rgba(52, 142, 56, 0.1);
+            color: #072F1F;
+            border-color: rgba(52, 142, 56, 0.2);
+        }
+
+        @media (max-width: 575.98px) {
+            .topbar { padding: 0 20px; }
+            .login-card { padding: 2rem 1.5rem; border-radius: 20px; }
+        }
     </style>
 </head>
 
@@ -176,6 +222,8 @@
     </header>
 
     <div class="login-wrap">
+    <div class="login-bg-shape login-bg-shape-1"></div>
+    <div class="login-bg-shape login-bg-shape-2"></div>
     <main class="login-card">
         <h1>Selamat Datang</h1>
         <p class="subtitle">Silakan login ke Portal Pengurus Silih Asih.</p>

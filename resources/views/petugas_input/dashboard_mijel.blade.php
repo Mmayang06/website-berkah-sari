@@ -104,6 +104,13 @@
                     </tbody>
                 </table>
             </div>
+
+            <div class="table-footer-control px-0 pb-0 mt-2">
+                <span class="table-pagination-info" id="setoranPageInfo">Menampilkan {{ count($setoranHariIni) }} setoran</span>
+                <nav aria-label="Page navigation">
+                    <ul class="pagination mb-0 gap-1" id="setoranPagination"></ul>
+                </nav>
+            </div>
         </div>
     </div>
 </div>
@@ -114,6 +121,13 @@
 @include('partials.searchable-select')
 <script>
     initSearchableSelect(document.getElementById('select-lingkungan'), 'Cari lingkungan...', 'Lingkungan tidak ditemukan.');
+
+    var setoranPager = initSparkPagination({
+        tableId: 'tblSetoranHariIni',
+        paginationId: 'setoranPagination',
+        infoId: 'setoranPageInfo',
+        itemLabel: 'setoran'
+    });
 
     function showNotif(pesan, tipe) {
         if (tipe === 'success' && typeof window.showActionToast === 'function') {
@@ -169,6 +183,7 @@
                     } else {
                         $('#tblSetoranHariIni tbody').prepend(barisBaru);
                     }
+                    if (setoranPager) setoranPager.refresh(true);
 
                     $('#rekap-berat').text(res.rekap.total_berat);
 

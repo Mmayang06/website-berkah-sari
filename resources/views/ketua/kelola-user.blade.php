@@ -23,13 +23,13 @@
 </div>
 @endif
 
-<div class="section-card mb-4">
-    <div class="p-3 border-bottom d-flex flex-wrap align-items-center justify-content-between gap-2">
-        <div class="d-flex align-items-center gap-2 flex-grow-1" style="max-width: 480px;">
+<div class="table-card-custom mb-4">
+    <div class="table-header-control">
+        <div class="d-flex align-items-center gap-2 flex-grow-1" style="max-width: 340px;">
             <form method="GET" action="{{ route('ketua.kelola-user') }}" id="formFilter" class="d-flex gap-2 w-100">
-                <div class="input-group input-group-sm">
-                    <span class="input-group-text bg-white text-muted border-end-0"><i class="fas fa-search"></i></span>
-                    <input type="text" name="cari" id="cariUser" class="form-control border-start-0"
+                <div class="position-relative w-100">
+                    <i class="fas fa-search position-absolute top-50 translate-middle-y text-muted" style="left: 14px; font-size: 0.85rem; pointer-events: none;"></i>
+                    <input type="text" name="cari" id="cariUser" class="form-control-custom" style="padding-left: 38px;"
                         placeholder="Cari nama atau username..."
                         value="{{ request('cari') }}">
                 </div>
@@ -42,12 +42,12 @@
                     <input type="hidden" name="cari" value="{{ request('cari') }}">
                 @endif
                 <div class="d-flex gap-2">
-                    <select class="form-select form-select-sm" name="role" id="filterRole" onchange="this.form.submit()" style="width:140px;">
+                    <select class="form-select-custom" name="role" id="filterRole" onchange="this.form.submit()" style="width:155px;">
                         <option value="">Semua Role</option>
                         <option value="pengurus" {{ request('role') == 'pengurus' ? 'selected' : '' }}>Pengurus</option>
                         <option value="petugas" {{ request('role') == 'petugas' ? 'selected' : '' }}>Petugas Input</option>
                     </select>
-                    <select class="form-select form-select-sm" name="status" id="filterStatus" onchange="this.form.submit()" style="width:130px;">
+                    <select class="form-select-custom" name="status" id="filterStatus" onchange="this.form.submit()" style="width:145px;">
                         <option value="">Semua Status</option>
                         <option value="aktif" {{ request('status') == 'aktif' ? 'selected' : '' }}>Aktif</option>
                         <option value="nonaktif" {{ request('status') == 'nonaktif' ? 'selected' : '' }}>Nonaktif</option>
@@ -56,25 +56,24 @@
             </form>
 
             <button type="button"
-                class="btn btn-sm py-1 px-3"
+                class="btn-custom btn-custom-primary"
                 data-bs-toggle="modal"
-                data-bs-target="#modalTambahUser"
-                style="background-color:#348E38; color:#fff; font-family:'Jost',sans-serif; font-weight:600; font-size:0.82rem; border:none;">
+                data-bs-target="#modalTambahUser">
                 <i class="fas fa-user-plus me-1"></i> Tambah User
             </button>
         </div>
     </div>
 
     <div class="table-responsive">
-        <table class="table table-hover align-middle admin-table" id="tabelUser">
+        <table class="table-custom" id="tabelUser">
             <thead>
                 <tr>
-                    <th style="width:50px;">No</th>
+                    <th style="width:55px;">No</th>
                     <th>User</th>
                     <th>Username</th>
                     <th>Role</th>
                     <th>Status</th>
-                    <th style="width:140px; text-align:center;">Aksi</th>
+                    <th style="width:145px; text-align:center;">Aksi</th>
                 </tr>
             </thead>
             <tbody>
@@ -91,65 +90,65 @@
                     <td>{{ $users->firstItem() + $i }}</td>
                     <td>
                         <div class="d-flex align-items-center gap-2">
-                            <div style="width:32px; height:32px; border-radius:50%; {{ $avatarStyle }} font-weight:700; display:flex; align-items:center; justify-content:center; font-size:0.8rem;">
+                            <div style="width:34px; height:34px; border-radius:50%; {{ $avatarStyle }} font-weight:700; display:flex; align-items:center; justify-content:center; font-size:0.82rem; flex-shrink:0;">
                                 {{ $inisial }}
                             </div>
-                            <div>
-                                <div style="font-weight:600; color:var(--dark);">{{ $user->username }}</div>
-                            </div>
+                            <div style="font-weight:600; color:var(--dark); font-size:0.875rem;">{{ $user->username }}</div>
                         </div>
                     </td>
-                    <td><code>{{ $user->username ?? '-' }}</code></td>
+                    <td><code style="font-size:0.82rem; color:#0F4229; background:#F4F6F5; padding:0.2rem 0.45rem; border-radius:6px;">{{ $user->username ?? '-' }}</code></td>
                     <td>
                         @if($user->role == 'admin')
-                            <span class="badge" style="background:#0F4229; color:#fff; font-weight:500;">Admin</span>
+                            <span class="badge-table info">Admin</span>
                         @elseif($user->role == 'pengurus')
-                            <span class="badge bg-warning text-dark" style="font-weight:500;">Pengurus</span>
+                            <span class="badge-table purple">Pengurus</span>
                         @else
-                            <span class="badge bg-success" style="font-weight:500;">Petugas Input</span>
+                            <span class="badge-table success">Petugas Input</span>
                         @endif
                     </td>
                     <td>
                         @if($user->status == 'aktif')
-                            <span class="status-badge badge-selesai">Aktif</span>
+                            <span class="badge-table success">Aktif</span>
                         @else
-                            <span class="status-badge badge-batal">Nonaktif</span>
+                            <span class="badge-table failed">Nonaktif</span>
                         @endif
                     </td>
                     <td class="text-center">
                         @if($user->role != 'admin')
-                            <button type="button" class="btn btn-sm btn-light border py-1 px-2 btn-edit" title="Edit"
-                                data-id="{{ $user->id }}"
-                                data-username="{{ $user->username }}"
-                                data-role="{{ $user->role }}"
-                                data-status="{{ $user->status }}">
-                                <i class="fas fa-pencil-alt text-primary"></i>
-                            </button>
-
-                            <form method="POST" action="{{ route('ketua.kelola-user.toggle-status', $user) }}" style="display:inline;">
-                                @csrf @method('PATCH')
-                                <button type="submit" class="btn btn-sm btn-light border py-1 px-2"
-                                    title="{{ $user->status == 'aktif' ? 'Nonaktifkan' : 'Aktifkan' }}">
-                                    @if($user->status == 'aktif')
-                                        <i class="fas fa-toggle-on" style="color:#348E38;"></i>
-                                    @else
-                                        <i class="fas fa-toggle-off text-muted"></i>
-                                    @endif
+                            <div class="d-inline-flex align-items-center gap-1">
+                                <button type="button" class="table-btn-action btn-edit" title="Edit"
+                                    data-id="{{ $user->id }}"
+                                    data-username="{{ $user->username }}"
+                                    data-role="{{ $user->role }}"
+                                    data-status="{{ $user->status }}">
+                                    <i class="fas fa-pencil-alt" style="font-size:0.8rem;"></i>
                                 </button>
-                            </form>
 
-                            <button type="button" class="btn btn-sm btn-light border py-1 px-2 btn-hapus" title="Hapus"
-                                data-id="{{ $user->id }}"
-                                data-username="{{ $user->username }}">
-                                <i class="fas fa-trash-alt text-danger"></i>
-                            </button>
+                                <form method="POST" action="{{ route('ketua.kelola-user.toggle-status', $user) }}" style="display:inline;">
+                                    @csrf @method('PATCH')
+                                    <button type="submit" class="table-btn-action"
+                                        title="{{ $user->status == 'aktif' ? 'Nonaktifkan' : 'Aktifkan' }}">
+                                        @if($user->status == 'aktif')
+                                            <i class="fas fa-toggle-on" style="color:#348E38; font-size:0.9rem;"></i>
+                                        @else
+                                            <i class="fas fa-toggle-off text-muted" style="font-size:0.9rem;"></i>
+                                        @endif
+                                    </button>
+                                </form>
+
+                                <button type="button" class="table-btn-action delete btn-hapus" title="Hapus"
+                                    data-id="{{ $user->id }}"
+                                    data-username="{{ $user->username }}">
+                                    <i class="fas fa-trash-alt" style="font-size:0.8rem;"></i>
+                                </button>
+                            </div>
                         @endif
                     </td>
                 </tr>
                 @empty
                 <tr>
-                    <td colspan="6" class="text-center py-4 text-muted">
-                        <i class="fas fa-users fa-2x mb-2 d-block"></i>
+                    <td colspan="6" class="empty-ph">
+                        <i class="fas fa-users fa-2x mb-2 d-block opacity-50"></i>
                         Belum ada data user.
                     </td>
                 </tr>
@@ -158,28 +157,32 @@
         </table>
     </div>
 
-    <div class="p-3 border-top d-flex align-items-center justify-content-between flex-wrap gap-2">
-        @if($users->hasPages())
-            <small class="text-muted">
-                Menampilkan {{ $users->firstItem() }} - {{ $users->lastItem() }} dari {{ $users->total() }} data user
-            </small>
+    <div class="table-footer-control">
+        @if($users->total() > 0)
+            <span class="table-pagination-info">
+                Menampilkan {{ $users->firstItem() }} - {{ $users->lastItem() }} dari {{ $users->total() }} user
+            </span>
+            <nav aria-label="Page navigation">
+                <ul class="pagination mb-0 gap-1">
+                    <li class="page-item {{ $users->onFirstPage() ? 'disabled' : '' }}">
+                        <a class="page-link border-0" href="{{ $users->previousPageUrl() ?: '#' }}"><i class="bi bi-chevron-left"></i></a>
+                    </li>
+                    @foreach($users->getUrlRange(1, $users->lastPage()) as $page => $url)
+                    <li class="page-item {{ $page == $users->currentPage() ? 'active' : '' }}">
+                        <a class="page-link border-0" href="{{ $url }}">{{ $page }}</a>
+                    </li>
+                    @endforeach
+                    <li class="page-item {{ !$users->hasMorePages() ? 'disabled' : '' }}">
+                        <a class="page-link border-0" href="{{ $users->nextPageUrl() ?: '#' }}"><i class="bi bi-chevron-right"></i></a>
+                    </li>
+                </ul>
+            </nav>
         @else
-            <small class="text-muted">{{ $users->total() }} data user</small>
+            <span class="table-pagination-info">Menampilkan 0 user</span>
+            <nav aria-label="Page navigation">
+                <ul class="pagination mb-0 gap-1"></ul>
+            </nav>
         @endif
-
-        <ul class="pagination pagination-sm mb-0">
-            <li class="page-item {{ $users->onFirstPage() ? 'disabled' : '' }}">
-                <a class="page-link" href="{{ $users->previousPageUrl() }}">Sebelumnya</a>
-            </li>
-            @foreach($users->getUrlRange(1, $users->lastPage()) as $page => $url)
-            <li class="page-item {{ $page == $users->currentPage() ? 'active' : '' }}">
-                <a class="page-link {{ $page == $users->currentPage() ? 'bg-success border-success' : '' }}" href="{{ $url }}">{{ $page }}</a>
-            </li>
-            @endforeach
-            <li class="page-item {{ !$users->hasMorePages() ? 'disabled' : '' }}">
-                <a class="page-link" href="{{ $users->nextPageUrl() }}">Selanjutnya</a>
-            </li>
-        </ul>
     </div>
 </div>
 
@@ -243,38 +246,39 @@
 </div>
 
 
-<div class="modal fade" id="modalEditUser" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h6 class="modal-title" style="font-family:'Jost',sans-serif; font-weight:600; color:var(--dark);">
-                    <i class="fas fa-user-edit text-primary me-2"></i> Edit Data User
-                </h6>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+<div class="modal fade" id="modalEditUser" tabindex="-1" aria-hidden="true" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 480px;">
+        <div class="modal-content modal-card-custom">
+            <div class="d-flex justify-content-between align-items-center mb-4 pb-3 border-bottom">
+                <h5 class="card-title mb-0 d-flex align-items-center gap-2" style="font-family:'Jost',sans-serif; font-size:1.15rem; font-weight:700; color:var(--dark);">
+                    <i class="fas fa-user-edit text-primary fs-5"></i>
+                    <span>Edit Data User</span>
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <form method="POST" id="formEditUser">
                 @csrf @method('PUT')
-                <div class="modal-body">
-                    <div class="mb-3">
-                        <label class="form-label small fw-bold">Username</label>
-                        <input type="text" name="username" id="editUsername" class="form-control form-control-sm" required>
+                <div class="row g-3 mb-4">
+                    <div class="col-12">
+                        <label for="editUsername" class="form-label-custom">Username</label>
+                        <input type="text" name="username" id="editUsername" class="form-control-custom" required>
                     </div>
-                    <div class="mb-3">
-                        <label class="form-label small fw-bold">Role</label>
-                        <select name="role" id="editRole" class="form-select form-select-sm" required>
+                    <div class="col-12">
+                        <label for="editRole" class="form-label-custom">Role</label>
+                        <select name="role" id="editRole" class="form-select-custom" required>
                             <option value="pengurus">Pengurus</option>
                             <option value="petugas">Petugas Input</option>
                         </select>
                     </div>
-                    <div class="border-top pt-2 mt-1">
-                        <small class="text-muted d-block mb-2">Kosongkan jika tidak ingin mengganti password</small>
-                        <label class="form-label small fw-bold">Password Baru</label>
-                        <input type="password" name="password" class="form-control form-control-sm" placeholder="Password baru">
+                    <div class="col-12 pt-2 border-top">
+                        <label class="form-label-custom">Password Baru</label>
+                        <input type="password" name="password" class="form-control-custom" placeholder="Password baru">
+                        <small class="text-muted d-block mt-1" style="font-size:0.78rem;">Kosongkan jika tidak ingin mengganti password</small>
                     </div>
                 </div>
-                <div class="modal-footer py-2">
-                    <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Batal</button>
-                    <button type="submit" class="btn btn-sm" style="background:#348E38; color:#fff;">Simpan Perubahan</button>
+                <div class="d-flex justify-content-end gap-2 pt-3 border-top">
+                    <button type="button" class="btn-custom btn-custom-light" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn-custom btn-custom-primary">Simpan Perubahan</button>
                 </div>
             </form>
         </div>
@@ -283,20 +287,21 @@
 
 
 <div class="modal fade" id="modalHapusUser" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-sm">
-        <div class="modal-content">
-            <div class="modal-body text-center p-4">
-                <i class="fas fa-exclamation-triangle text-warning fa-3x mb-3"></i>
-                <h6 style="font-family:'Jost',sans-serif; font-weight:600; color:var(--dark);">Hapus User?</h6>
-                <p class="small text-muted mb-3">User <b id="hapusUsername"></b> akan dihapus dari sistem. Tindakan ini tidak bisa dibatalkan.</p>
-                <form method="POST" id="formHapusUser">
-                    @csrf @method('DELETE')
-                    <div class="d-flex justify-content-center gap-2">
-                        <button type="button" class="btn btn-sm btn-secondary px-3" data-bs-dismiss="modal">Batal</button>
-                        <button type="submit" class="btn btn-sm btn-danger px-3">Hapus</button>
-                    </div>
-                </form>
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 390px;">
+        <div class="modal-content modal-card-custom text-center">
+            <div class="d-inline-flex align-items-center justify-content-center mx-auto mb-3"
+                style="width:56px; height:56px; border-radius:50%; background:rgba(245, 158, 11, 0.12); color:#F59E0B; font-size:1.5rem;">
+                <i class="fas fa-exclamation-triangle"></i>
             </div>
+            <h5 style="font-family:'Jost',sans-serif; font-weight:700; color:var(--dark); font-size:1.1rem;">Hapus User?</h5>
+            <p class="small text-muted mb-4">User <b id="hapusUsername"></b> akan dihapus dari sistem. Tindakan ini tidak bisa dibatalkan.</p>
+            <form method="POST" id="formHapusUser">
+                @csrf @method('DELETE')
+                <div class="d-flex justify-content-center gap-2">
+                    <button type="button" class="btn-custom btn-custom-light" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn-custom" style="background-color:#EF4444; color:#fff;">Hapus</button>
+                </div>
+            </form>
         </div>
     </div>
 </div>

@@ -58,7 +58,7 @@
     </div>
 
     <div class="table-responsive">
-        <table class="table-custom">
+        <table class="table-custom" id="tblBelumSetor">
             <thead>
                 <tr>
                     <th style="width: 40px;">No</th>
@@ -90,6 +90,13 @@
                 @endforelse
             </tbody>
         </table>
+    </div>
+
+    <div class="table-footer-control">
+        <span class="table-pagination-info" id="belumSetorPageInfo">Menampilkan {{ count($setoranBelumSetor) }} item</span>
+        <nav aria-label="Page navigation">
+            <ul class="pagination mb-0 gap-1" id="belumSetorPagination"></ul>
+        </nav>
     </div>
 </div>
 
@@ -153,6 +160,13 @@
                 @endforelse
             </tbody>
         </table>
+    </div>
+
+    <div class="table-footer-control">
+        <span class="table-pagination-info" id="riwayatPageInfo">Menampilkan {{ count($daftarPenyetoran) }} riwayat</span>
+        <nav aria-label="Page navigation">
+            <ul class="pagination mb-0 gap-1" id="riwayatPagination"></ul>
+        </nav>
     </div>
 </div>
 
@@ -310,15 +324,21 @@
             });
         });
 
-        var searchRiwayat = document.getElementById('searchRiwayat');
-        if (searchRiwayat) {
-            searchRiwayat.addEventListener('keyup', function() {
-                var val = this.value.toLowerCase();
-                document.querySelectorAll('#tblRiwayatPenyetoran tbody tr').forEach(function(r) {
-                    r.style.display = r.textContent.toLowerCase().includes(val) ? '' : 'none';
-                });
-            });
-        }
+        initSparkPagination({
+            tableId: 'tblBelumSetor',
+            paginationId: 'belumSetorPagination',
+            infoId: 'belumSetorPageInfo',
+            itemLabel: 'item'
+        });
+
+        initSparkPagination({
+            tableId: 'tblRiwayatPenyetoran',
+            paginationId: 'riwayatPagination',
+            infoId: 'riwayatPageInfo',
+            searchInputId: 'searchRiwayat',
+            itemLabel: 'riwayat',
+            noMatchText: 'Riwayat penyetoran tidak ditemukan.'
+        });
     });
 </script>
 @endpush

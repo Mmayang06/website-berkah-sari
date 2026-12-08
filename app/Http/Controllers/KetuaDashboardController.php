@@ -22,7 +22,7 @@ class KetuaDashboardController extends Controller
             WHERE MONTH(s.tanggal) = ? AND YEAR(s.tanggal) = ?
         ", [$bulanIni, $tahunIni]);
 
-        // 5 setoran terbaru per lingkungan
+        // Setoran bulan ini per lingkungan
         $setoran_terbaru = DB::select("
             SELECT
                 s.tanggal,
@@ -37,10 +37,10 @@ class KetuaDashboardController extends Controller
             JOIN kategori_sampah k ON ds.id_kategori = k.id_kategori
             LEFT JOIN donatur d  ON s.id_donatur  = d.id_donatur
             JOIN lingkungan l ON d.id_lingkungan = l.id_lingkungan
+            WHERE MONTH(s.tanggal) = ? AND YEAR(s.tanggal) = ?
             GROUP BY s.tanggal, COALESCE(l.nama_lingkungan, d.nama_donatur, '-')
             ORDER BY s.tanggal DESC, MAX(s.id_setoran) DESC
-            LIMIT 5
-        ");
+        ", [$bulanIni, $tahunIni]);
 
         $total_penjualan = (float) DB::table('detail_setoran as ds')
             ->join('setoran_sampah as s', 'ds.id_setoran', '=', 's.id_setoran')
