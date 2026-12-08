@@ -976,6 +976,59 @@
             }
         }
 
+        /* Spark Admin Profile Dropdown */
+        .dropdown-menu-profile {
+            width: 210px;
+            background-color: #FFFFFF !important;
+            border: 1px solid rgba(11, 19, 15, 0.08) !important;
+            border-radius: 16px !important;
+            box-shadow: 0 10px 25px -5px rgba(11, 19, 15, 0.08), 0 8px 10px -6px rgba(11, 19, 15, 0.04) !important;
+            padding: 0.5rem 0 !important;
+            margin-top: 0.5rem !important;
+        }
+        .dropdown-menu-profile .dropdown-header {
+            font-size: 0.725rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: #6C7E75;
+            padding: 0.65rem 1.25rem 0.35rem;
+        }
+        .dropdown-menu-profile .dropdown-item {
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: #0B130F;
+            padding: 0.65rem 1.25rem;
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            transition: all 0.2s ease-in-out;
+        }
+        .dropdown-menu-profile .dropdown-item i {
+            font-size: 1.05rem;
+            color: #6C7E75;
+            transition: color 0.2s;
+        }
+        .dropdown-menu-profile .dropdown-item:hover {
+            background-color: #F4F6F5;
+            color: #072F1F;
+        }
+        .dropdown-menu-profile .dropdown-item:hover i {
+            color: #072F1F;
+        }
+        .dropdown-menu-profile .dropdown-item.text-danger,
+        .dropdown-menu-profile .dropdown-item.text-danger i {
+            color: #DC2626 !important;
+        }
+        .dropdown-menu-profile .dropdown-item.text-danger:hover {
+            background-color: #fef2f2;
+            color: #991b1b !important;
+        }
+        .dropdown-menu-profile .dropdown-divider {
+            border-color: rgba(11, 19, 15, 0.08);
+            margin: 0.4rem 0;
+        }
+
     </style>
 
     @stack('styles')
@@ -1004,14 +1057,14 @@
                     <div class="topbar-avatar" style="background:#fff;color:var(--primary);font-weight:700;">K</div>
                     <i class="fas fa-chevron-down" style="font-size:0.7rem;color:rgba(255,255,255,0.8);"></i>
                 </div>
-                <ul class="dropdown-menu dropdown-menu-end mt-0" style="border:none;box-shadow:0 0 15px rgba(0,0,0,.08);">
-                    <li><div class="px-4 py-2" style="font-size:0.7rem;font-weight:600;color:#a8c4aa;letter-spacing:1px;">SELAMAT DATANG!</div></li>
-                    <li><a class="dropdown-item py-2" href="{{ route('ketua.akun-saya') }}"><i class="fas fa-user me-2 text-primary"></i>Akun Saya</a></li>
+                <ul class="dropdown-menu dropdown-menu-end dropdown-menu-profile" aria-labelledby="profileDropdown">
+                    <li class="dropdown-header">SELAMAT DATANG!</li>
+                    <li><a class="dropdown-item" href="{{ route('ketua.akun-saya') }}"><i class="bi bi-person"></i>Akun Saya</a></li>
                     <li><hr class="dropdown-divider"></li>
                     <li>
                         <form method="POST" action="{{ route('portal.logout') }}">
                             @csrf
-                            <button type="submit" class="dropdown-item py-2 text-danger"><i class="fas fa-sign-out-alt me-2"></i>Keluar</button>
+                            <button type="submit" class="dropdown-item text-danger"><i class="bi bi-box-arrow-right"></i>Keluar</button>
                         </form>
                     </li>
                 </ul>

@@ -185,9 +185,8 @@
     <div class="modal-dialog modal-dialog-centered" style="max-width: 580px;">
         <div class="modal-content modal-card-custom">
             <div class="d-flex justify-content-between align-items-center mb-4 pb-3 border-bottom">
-                <h5 class="card-title mb-0 d-flex align-items-center gap-2" id="modalTambahPengeluaranLabel" style="font-family: 'Jost', sans-serif; font-size: 1.15rem; color: var(--dark); font-weight: 700;">
-                    <i class="bi bi-wallet2 text-primary fs-5"></i>
-                    <span>Tambah Pengeluaran</span>
+                <h5 class="card-title mb-0" id="modalTambahPengeluaranLabel" style="font-family: 'Jost', sans-serif; font-size: 1.15rem; color: var(--dark); font-weight: 700;">
+                    Tambah Pengeluaran
                 </h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
@@ -215,9 +214,7 @@
 
                 <div class="d-flex justify-content-end gap-2 pt-3 border-top">
                     <button type="button" class="btn-custom btn-custom-light" data-bs-dismiss="modal">Batal</button>
-                    <button type="submit" class="btn-custom btn-custom-primary">
-                        <i class="fas fa-save me-1"></i> Simpan
-                    </button>
+                    <button type="submit" class="btn-custom btn-custom-primary">Simpan</button>
                 </div>
             </form>
         </div>

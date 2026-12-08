@@ -7,25 +7,6 @@
 @section('content')
 
     <div class="container-fluid py-2">
-        @if(session('error'))
-        <div class="alert alert-danger alert-dismissible fade show mb-4 shadow-sm" role="alert" style="border-radius:10px;">
-            <i class="fas fa-exclamation-triangle me-2"></i>{{ session('error') }}
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-        </div>
-        @endif
-
-        @if($errors->any())
-        <div class="alert alert-danger alert-dismissible fade show mb-4 shadow-sm" role="alert" style="border-radius:10px;">
-            <i class="fas fa-exclamation-triangle me-2"></i>
-            <ul class="mb-0 ps-3">
-                @foreach($errors->all() as $error)
-                    <li>{{ $error }}</li>
-                @endforeach
-            </ul>
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-        </div>
-        @endif
-
         <div class="mb-3">
             <h4 class="mb-1 fw-bold" style="color: var(--dark); font-family: 'Jost', sans-serif;">Daftar Bank Sampah Induk & Pengepul</h4>
             <p class="text-muted mb-0 small">Kelola data mitra bank sampah induk, pengepul, dan pembeli</p>
@@ -147,9 +128,8 @@
         <div class="modal-dialog modal-dialog-centered" style="max-width: 620px;">
             <div class="modal-content modal-card-custom">
                 <div class="d-flex justify-content-between align-items-center mb-4 pb-3 border-bottom">
-                    <h5 class="card-title mb-0 d-flex align-items-center gap-2" id="modalTambahPengepulLabel" style="font-family: 'Jost', sans-serif; font-size: 1.15rem; color: var(--dark); font-weight: 700;">
-                        <i class="fas fa-truck text-primary fs-5"></i>
-                        <span>Tambah Bank Sampah Induk</span>
+                    <h5 class="card-title mb-0" id="modalTambahPengepulLabel" style="font-family: 'Jost', sans-serif; font-size: 1.15rem; color: var(--dark); font-weight: 700;">
+                        Tambah Bank Sampah Induk
                     </h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
@@ -175,9 +155,7 @@
 
                     <div class="d-flex justify-content-end gap-2 pt-3 border-top">
                         <button type="button" class="btn-custom btn-custom-light" data-bs-dismiss="modal">Batal</button>
-                        <button type="submit" class="btn-custom btn-custom-primary">
-                            <i class="fas fa-save me-1"></i> Simpan Data
-                        </button>
+                        <button type="submit" class="btn-custom btn-custom-primary">Simpan Data</button>
                     </div>
                 </form>
             </div>
@@ -188,9 +166,8 @@
         <div class="modal-dialog modal-dialog-centered" style="max-width: 480px;">
             <div class="modal-content modal-card-custom">
                 <div class="d-flex justify-content-between align-items-center mb-3 pb-3 border-bottom">
-                    <h5 class="card-title mb-0 d-flex align-items-center gap-2" id="modalHapusPengepulLabel" style="font-family: 'Jost', sans-serif; font-size: 1.15rem; color: var(--dark); font-weight: 700;">
-                        <i class="fas fa-trash-alt text-danger fs-5"></i>
-                        <span>Hapus Bank Sampah Induk</span>
+                    <h5 class="card-title mb-0" id="modalHapusPengepulLabel" style="font-family: 'Jost', sans-serif; font-size: 1.15rem; color: var(--dark); font-weight: 700;">
+                        Hapus Bank Sampah Induk
                     </h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
@@ -204,16 +181,13 @@
                             Apakah Anda yakin ingin menghapus mitra <strong id="hapusNamaPengepul"></strong>?
                         </p>
                         <div class="p-3 rounded" style="background-color: #fff5f5; border: 1px solid #fecaca; color: #991b1b; font-size: 0.82rem;">
-                            <i class="fas fa-exclamation-circle me-1"></i>
                             Daftar harga katalog milik mitra ini juga akan ikut terhapus dan tindakan ini tidak dapat dibatalkan.
                         </div>
                     </div>
 
                     <div class="d-flex justify-content-end gap-2 pt-3 border-top">
                         <button type="button" class="btn-custom btn-custom-light" data-bs-dismiss="modal">Batal</button>
-                        <button type="submit" class="btn-custom text-white" style="background-color: #dc2626; border-color: #dc2626;">
-                            <i class="fas fa-trash-alt me-1"></i> Hapus Data
-                        </button>
+                        <button type="submit" class="btn-custom text-white" style="background-color: #dc2626; border-color: #dc2626;">Hapus Data</button>
                     </div>
                 </form>
             </div>

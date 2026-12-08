@@ -65,13 +65,6 @@
     </button>
 </div>
 
-@if(session('error'))
-<div class="alert alert-danger alert-dismissible fade show mb-4 shadow-sm" role="alert">
-    <i class="fas fa-exclamation-triangle me-2"></i>{{ session('error') }}
-    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-</div>
-@endif
-
 {{-- Daftar Lingkungan (Template Basic Tables) --}}
 <div class="table-card-custom mb-4">
     <div class="table-header-control">
@@ -174,13 +167,7 @@
                         placeholder="Contoh: Ignatius 1"
                         maxlength="100"
                         required>
-                    @if($errors->has('nama_lingkungan'))
-                        <div class="form-feedback-custom invalid-custom">
-                            <span>{{ $errors->first('nama_lingkungan') }}</span>
-                        </div>
-                    @else
-                        <span class="text-muted small d-block mt-1">Masukkan nama lingkungan baru yang akan didaftarkan.</span>
-                    @endif
+                    <span class="text-muted small d-block mt-1">Masukkan nama lingkungan baru yang akan didaftarkan.</span>
                 </div>
 
                 <div class="d-flex justify-content-end gap-2 pt-3 border-top">

@@ -14,13 +14,6 @@
     </p>
 </div>
 
-@if(session('error'))
-<div class="alert alert-danger alert-dismissible fade show mb-3" role="alert">
-    {{ session('error') }}
-    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-</div>
-@endif
-
 <div class="filter-card">
     <p class="filter-card-title"><i class="fas fa-filter"></i> Filter Periode</p>
     <form method="GET" action="{{ route('ketua.tabungan-lingkungan') }}" id="filterForm">

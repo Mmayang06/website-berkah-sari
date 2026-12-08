@@ -6,25 +6,6 @@
 
 @section('content')
 
-@if(session('error'))
-<div class="alert alert-danger alert-dismissible fade show mb-4 shadow-sm" role="alert">
-    <i class="fas fa-exclamation-triangle me-2"></i>{{ session('error') }}
-    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-</div>
-@endif
-
-@if($errors->any())
-<div class="alert alert-danger alert-dismissible fade show mb-4 shadow-sm" role="alert">
-    <i class="fas fa-exclamation-triangle me-2"></i>
-    <ul class="mb-0 ps-3">
-        @foreach($errors->all() as $error)
-            <li>{{ $error }}</li>
-        @endforeach
-    </ul>
-    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-</div>
-@endif
-
 <div class="katalog-header">
     <div>
         <h4 class="katalog-title">Katalog Harga - {{ $pengepul->nama_pengepul ?? '-' }}</h4>
@@ -125,9 +106,8 @@
     <div class="modal-dialog modal-dialog-centered" style="max-width: 580px;">
         <div class="modal-content modal-card-custom">
             <div class="d-flex justify-content-between align-items-center mb-4 pb-3 border-bottom">
-                <h5 class="card-title mb-0 d-flex align-items-center gap-2" id="modalTambahHargaLabel" style="font-family: 'Jost', sans-serif; font-size: 1.15rem; color: var(--dark); font-weight: 700;">
-                    <i class="fas fa-plus-circle text-primary fs-5"></i>
-                    <span>Tambah Harga Sampah</span>
+                <h5 class="card-title mb-0" id="modalTambahHargaLabel" style="font-family: 'Jost', sans-serif; font-size: 1.15rem; color: var(--dark); font-weight: 700;">
+                    Tambah Harga Sampah
                 </h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
@@ -143,7 +123,6 @@
 
                 @if($kategori_tersedia->isEmpty())
                     <div class="alert alert-info mb-4 small">
-                        <i class="fas fa-info-circle me-1"></i>
                         Semua jenis sampah sudah memiliki harga di katalog mitra ini. Gunakan tombol edit pada tabel untuk memperbarui harga.
                     </div>
                     <div class="d-flex justify-content-end gap-2 pt-3 border-top">
@@ -177,9 +156,7 @@
 
                     <div class="d-flex justify-content-end gap-2 pt-3 border-top">
                         <button type="button" class="btn-custom btn-custom-light" data-bs-dismiss="modal">Batal</button>
-                        <button type="submit" class="btn-custom btn-custom-primary">
-                            <i class="fas fa-save me-1"></i> Simpan Harga
-                        </button>
+                        <button type="submit" class="btn-custom btn-custom-primary">Simpan Harga</button>
                     </div>
                 @endif
             </form>
@@ -192,9 +169,8 @@
     <div class="modal-dialog modal-dialog-centered" style="max-width: 580px;">
         <div class="modal-content modal-card-custom">
             <div class="d-flex justify-content-between align-items-center mb-4 pb-3 border-bottom">
-                <h5 class="card-title mb-0 d-flex align-items-center gap-2" id="modalEditHargaLabel" style="font-family: 'Jost', sans-serif; font-size: 1.15rem; color: var(--dark); font-weight: 700;">
-                    <i class="fas fa-edit text-primary fs-5"></i>
-                    <span>Edit Harga Sampah</span>
+                <h5 class="card-title mb-0" id="modalEditHargaLabel" style="font-family: 'Jost', sans-serif; font-size: 1.15rem; color: var(--dark); font-weight: 700;">
+                    Edit Harga Sampah
                 </h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
@@ -234,9 +210,7 @@
 
                 <div class="d-flex justify-content-end gap-2 pt-3 border-top">
                     <button type="button" class="btn-custom btn-custom-light" data-bs-dismiss="modal">Batal</button>
-                    <button type="submit" class="btn-custom btn-custom-primary">
-                        <i class="fas fa-save me-1"></i> Simpan Perubahan
-                    </button>
+                    <button type="submit" class="btn-custom btn-custom-primary">Simpan Perubahan</button>
                 </div>
             </form>
         </div>
@@ -247,9 +221,8 @@
     <div class="modal-dialog modal-dialog-centered" style="max-width: 480px;">
         <div class="modal-content modal-card-custom">
             <div class="d-flex justify-content-between align-items-center mb-3 pb-3 border-bottom">
-                <h5 class="card-title mb-0 d-flex align-items-center gap-2" id="modalHapusHargaLabel" style="font-family: 'Jost', sans-serif; font-size: 1.15rem; color: var(--dark); font-weight: 700;">
-                    <i class="fas fa-trash-alt text-danger fs-5"></i>
-                    <span>Hapus Harga Sampah</span>
+                <h5 class="card-title mb-0" id="modalHapusHargaLabel" style="font-family: 'Jost', sans-serif; font-size: 1.15rem; color: var(--dark); font-weight: 700;">
+                    Hapus Harga Sampah
                 </h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
@@ -263,16 +236,13 @@
                         Apakah Anda yakin ingin menghapus harga jenis sampah <strong id="hapusNamaJenisHarga"></strong> dari katalog mitra ini?
                     </p>
                     <div class="p-3 rounded" style="background-color: #fff5f5; border: 1px solid #fecaca; color: #991b1b; font-size: 0.82rem;">
-                        <i class="fas fa-exclamation-circle me-1"></i>
                         Data harga yang sudah dihapus harus ditambahkan ulang jika ingin dipakai pada penyetoran ke mitra ini.
                     </div>
                 </div>
 
                 <div class="d-flex justify-content-end gap-2 pt-3 border-top">
                     <button type="button" class="btn-custom btn-custom-light" data-bs-dismiss="modal">Batal</button>
-                    <button type="submit" class="btn-custom text-white" style="background-color: #dc2626; border-color: #dc2626;">
-                        <i class="fas fa-trash-alt me-1"></i> Hapus Data
-                    </button>
+                    <button type="submit" class="btn-custom text-white" style="background-color: #dc2626; border-color: #dc2626;">Hapus Data</button>
                 </div>
             </form>
         </div>

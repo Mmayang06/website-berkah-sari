@@ -130,9 +130,9 @@
     });
 
     function showNotif(pesan, tipe) {
-        if (tipe === 'success' && typeof window.showActionToast === 'function') {
+        if (typeof window.showActionToast === 'function') {
             $('#alertBox').hide().empty();
-            window.showActionToast(pesan);
+            window.showActionToast(pesan, tipe === 'danger' ? 'error' : 'success');
             return;
         }
         var html = `

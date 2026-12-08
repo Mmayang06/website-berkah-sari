@@ -25,16 +25,6 @@
                 
                 <input type="hidden" name="role" value="{{ auth()->user()->role }}">
                 
-                @if($errors->any())
-                    <div class="alert alert-danger py-2" style="border-radius:10px; font-size:0.85rem;">
-                        <ul class="mb-0">
-                            @foreach($errors->all() as $err)
-                                <li>{{ $err }}</li>
-                            @endforeach
-                        </ul>
-                    </div>
-                @endif
-                
                 <div class="mb-5 pb-4 border-bottom">
                     <div class="mb-4">
                         <h6 style="font-family:'Jost',sans-serif; font-weight:600; color:var(--dark);">Foto Profil</h6>
@@ -47,9 +37,6 @@
                         </div>
                         
                         <div class="w-100 p-4 text-center" style="border-radius:12px; border: 1px dashed rgba(15, 66, 41, 0.2); background:#F8FAF9; cursor:pointer;" onclick="alert('pura puranya ini file manager upload')">
-                            <div style="width:40px; height:40px; border-radius:50%; background:#fff; color:var(--primary); border:1px solid rgba(15,66,41,0.08); display:flex; align-items:center; justify-content:center; margin:0 auto 10px;">
-                                <i class="fas fa-cloud-upload-alt"></i>
-                            </div>
                             <p class="mb-1 small"><span style="color:var(--primary); font-weight:600;">Klik untuk upload</span> atau drag and drop kesini</p>
                             <p class="text-muted mb-0" style="font-size:0.75rem;">SVG, PNG, JPG (maksimal 800x400px)</p>
                         </div>

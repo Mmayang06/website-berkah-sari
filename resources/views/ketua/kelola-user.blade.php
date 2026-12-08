@@ -5,24 +5,6 @@
 
 @section('content')
 
-@if(session('error'))
-<div class="alert alert-danger alert-dismissible fade show py-2 px-3 mb-3" role="alert" style="font-size:0.85rem;">
-    <i class="fas fa-exclamation-circle me-2"></i>{{ session('error') }}
-    <button type="button" class="btn-close py-2" data-bs-dismiss="alert"></button>
-</div>
-@endif
-
-@if($errors->any())
-<div class="alert alert-danger alert-dismissible fade show py-2 px-3 mb-3" style="font-size:0.85rem;">
-    <ul class="mb-0">
-        @foreach($errors->all() as $err)
-        <li>{{ $err }}</li>
-        @endforeach
-    </ul>
-    <button type="button" class="btn-close py-2" data-bs-dismiss="alert"></button>
-</div>
-@endif
-
 <div class="table-card-custom mb-4">
     <div class="table-header-control">
         <div class="d-flex align-items-center gap-2 flex-grow-1" style="max-width: 340px;">
@@ -191,9 +173,8 @@
     <div class="modal-dialog modal-dialog-centered" style="max-width: 580px;">
         <div class="modal-content modal-card-custom">
             <div class="d-flex justify-content-between align-items-center mb-4 pb-3 border-bottom">
-                <h5 class="card-title mb-0 d-flex align-items-center gap-2" id="modalTambahUserLabel" style="font-family: 'Jost', sans-serif; font-size: 1.15rem; color: var(--dark); font-weight: 700;">
-                    <i class="fas fa-user-plus text-primary fs-5"></i>
-                    <span>Tambah User Baru</span>
+                <h5 class="card-title mb-0" id="modalTambahUserLabel" style="font-family: 'Jost', sans-serif; font-size: 1.15rem; color: var(--dark); font-weight: 700;">
+                    Tambah User Baru
                 </h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
@@ -236,9 +217,7 @@
 
                 <div class="d-flex justify-content-end gap-2 pt-3 border-top">
                     <button type="button" class="btn-custom btn-custom-light" data-bs-dismiss="modal">Batal</button>
-                    <button type="submit" class="btn-custom btn-custom-primary">
-                        <i class="fas fa-save me-1"></i> Simpan User
-                    </button>
+                    <button type="submit" class="btn-custom btn-custom-primary">Simpan User</button>
                 </div>
             </form>
         </div>
@@ -250,9 +229,8 @@
     <div class="modal-dialog modal-dialog-centered" style="max-width: 480px;">
         <div class="modal-content modal-card-custom">
             <div class="d-flex justify-content-between align-items-center mb-4 pb-3 border-bottom">
-                <h5 class="card-title mb-0 d-flex align-items-center gap-2" style="font-family:'Jost',sans-serif; font-size:1.15rem; font-weight:700; color:var(--dark);">
-                    <i class="fas fa-user-edit text-primary fs-5"></i>
-                    <span>Edit Data User</span>
+                <h5 class="card-title mb-0" style="font-family:'Jost',sans-serif; font-size:1.15rem; font-weight:700; color:var(--dark);">
+                    Edit Data User
                 </h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
@@ -289,10 +267,6 @@
 <div class="modal fade" id="modalHapusUser" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered" style="max-width: 390px;">
         <div class="modal-content modal-card-custom text-center">
-            <div class="d-inline-flex align-items-center justify-content-center mx-auto mb-3"
-                style="width:56px; height:56px; border-radius:50%; background:rgba(245, 158, 11, 0.12); color:#F59E0B; font-size:1.5rem;">
-                <i class="fas fa-exclamation-triangle"></i>
-            </div>
             <h5 style="font-family:'Jost',sans-serif; font-weight:700; color:var(--dark); font-size:1.1rem;">Hapus User?</h5>
             <p class="small text-muted mb-4">User <b id="hapusUsername"></b> akan dihapus dari sistem. Tindakan ini tidak bisa dibatalkan.</p>
             <form method="POST" id="formHapusUser">

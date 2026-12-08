@@ -24,18 +24,6 @@
     </div>
 </div>
 
-@if($errors->any())
-    <div class="alert alert-danger alert-dismissible fade show mb-3 shadow-sm" role="alert" style="border-radius: 8px; font-size: .85rem;">
-        <i class="fas fa-exclamation-triangle me-2"></i>
-        <ul class="mb-0 ps-3">
-            @foreach($errors->all() as $error)
-                <li>{{ $error }}</li>
-            @endforeach
-        </ul>
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-    </div>
-@endif
-
 <div class="table-card-custom">
     <div class="table-header-control">
         <div class="table-search-box">
@@ -88,9 +76,8 @@
     <div class="modal-dialog modal-dialog-centered" style="max-width: 580px;">
         <div class="modal-content modal-card-custom">
             <div class="d-flex justify-content-between align-items-center mb-4 pb-3 border-bottom">
-                <h5 class="card-title mb-0 d-flex align-items-center gap-2" id="modalTambahJenisLabel" style="font-family: 'Jost', sans-serif; font-size: 1.15rem; color: var(--dark); font-weight: 700;">
-                    <i class="fas fa-plus-circle text-primary fs-5"></i>
-                    <span>Tambah Jenis Sampah</span>
+                <h5 class="card-title mb-0" id="modalTambahJenisLabel" style="font-family: 'Jost', sans-serif; font-size: 1.15rem; color: var(--dark); font-weight: 700;">
+                    Tambah Jenis Sampah
                 </h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
@@ -116,9 +103,7 @@
 
                 <div class="d-flex justify-content-end gap-2 pt-3 border-top">
                     <button type="button" class="btn-custom btn-custom-light" data-bs-dismiss="modal">Batal</button>
-                    <button type="submit" class="btn-custom btn-custom-primary">
-                        <i class="fas fa-save me-1"></i> Simpan
-                    </button>
+                    <button type="submit" class="btn-custom btn-custom-primary">Simpan</button>
                 </div>
             </form>
         </div>
