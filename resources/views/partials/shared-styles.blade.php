@@ -534,6 +534,21 @@
         font-size: 0.8rem;
         font-weight: 500;
     }
+    .date-period-pill {
+        background-color: #FFFFFF;
+        border: 1px solid rgba(11, 19, 15, 0.08);
+        border-radius: 50rem;
+        padding: 0.55rem 1.25rem;
+        font-size: 0.85rem;
+        font-weight: 600;
+        color: #0B130F;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.65rem;
+        box-shadow: 0 1px 2px rgba(11, 19, 15, 0.04);
+        cursor: default;
+        user-select: none;
+    }
     .metric-value {
         font-family: 'Jost', sans-serif;
         font-weight: 700;

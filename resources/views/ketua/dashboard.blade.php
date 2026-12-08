@@ -13,11 +13,16 @@
 <div class="db-wrap">
 
     <div class="top-row">
+        <div class="d-flex justify-content-start">
+            <div class="date-period-pill">
+                <i class="bi bi-calendar4-event"></i>
+                <span>{{ $bulan }}</span>
+            </div>
+        </div>
         <div class="metric-row metric-row-5">
             <div class="metric-card">
                 <div class="metric-top">
                     <span class="metric-label">Total Minyak Jelantah</span>
-                    <span style="font-size:0.72rem; color:var(--dark); background:var(--light); padding:2px 8px; border-radius:10px; font-weight:600;">{{ $bulan }}</span>
                 </div>
                 <div class="metric-value">
                     {{ number_format($minyak, 1, ',', '.') }}
@@ -32,7 +37,6 @@
             <div class="metric-card">
                 <div class="metric-top">
                     <span class="metric-label">Total Sampah</span>
-                    <span style="font-size:0.72rem; color:var(--dark); background:var(--light); padding:2px 8px; border-radius:10px; font-weight:600;">{{ $bulan }}</span>
                 </div>
                 <div class="metric-value">
                     {{ number_format($sampah, 1, ',', '.') }}
@@ -47,7 +51,6 @@
             <div class="metric-card">
                 <div class="metric-top">
                     <span class="metric-label">Total Uang</span>
-                    <span style="font-size:0.72rem; color:var(--dark); background:var(--light); padding:2px 8px; border-radius:10px; font-weight:600;">{{ $bulan }}</span>
                 </div>
                 <div class="metric-value" style="font-size:1.35rem;">
                     Rp&nbsp;{{ number_format($bersih, 0, ',', '.') }}
@@ -61,7 +64,6 @@
             <div class="metric-card">
                 <div class="metric-top">
                     <span class="metric-label">Biaya Operasional</span>
-                    <span style="font-size:0.72rem; color:var(--dark); background:var(--light); padding:2px 8px; border-radius:10px; font-weight:600;">{{ $bulan }}</span>
                 </div>
                 <div class="metric-value" style="font-size:1.35rem;">
                     Rp&nbsp;{{ number_format($ops, 0, ',', '.') }}
