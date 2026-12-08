@@ -92,7 +92,20 @@ class PenyetoranIndukController extends Controller
         $pengepul = DB::table('pengepul')->where('id_pengepul', $idPengepul)->first();
         $namaPengepul = $pengepul ? $pengepul->nama_pengepul : 'Bank Sampah Induk';
 
-        DB::transaction(function () use ($request, $idPengepul, $tanggalSetor, $bulan, $tahun, $namaPengepul) {
+        $alreadyProcessed = false;
+
+        DB::transaction(function () use ($request, $idPengepul, $tanggalSetor, $bulan, $tahun, $namaPengepul, &$alreadyProcessed) {
+            $items = DB::table('detail_setoran')
+                ->whereIn('id_detail', $request->id_details)
+                ->whereNull('id_penyetoran')
+                ->lockForUpdate()
+                ->get();
+
+            if ($items->isEmpty()) {
+                $alreadyProcessed = true;
+                return;
+            }
+
             $idPenyetoran = DB::table('penyetoran_induk')->insertGetId([
                 'kelompok' => $request->kelompok,
                 'bulan' => $bulan,
@@ -109,11 +122,6 @@ class PenyetoranIndukController extends Controller
             $hargaKatalog = DB::table('harga_pengepul')
                 ->where('id_pengepul', $idPengepul)
                 ->pluck('harga_jual', 'id_kategori');
-
-            $items = DB::table('detail_setoran')
-                ->whereIn('id_detail', $request->id_details)
-                ->whereNull('id_penyetoran')
-                ->get();
 
             foreach ($items as $item) {
                 $hargaPerUnit = (float) ($hargaKatalog[$item->id_kategori] ?? 0);
@@ -141,6 +149,10 @@ class PenyetoranIndukController extends Controller
                     'total_pendapatan' => $totalPendapatan,
                 ]);
         });
+
+        if ($alreadyProcessed) {
+            return redirect()->back()->with('error', 'Setoran yang dipilih sudah disetor ke induk sebelumnya.');
+        }
 
         return redirect()->back()->with('success', "Penyetoran ke {$namaPengepul} berhasil disimpan! Data setoran terpilih telah diperbarui nilainya.");
     }

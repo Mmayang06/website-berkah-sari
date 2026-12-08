@@ -4,6 +4,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\KetuaDashboardController;
 use App\Http\Controllers\PengurusDashboardController;
 use App\Http\Controllers\UserController;
+use App\Http\Controllers\LingkunganController;
 use App\Http\Controllers\PengepulController;
 use App\Http\Controllers\KategoriSampahController;
 use App\Http\Controllers\LaporanController;
@@ -34,6 +35,11 @@ Route::prefix('ketua')->name('ketua.')->middleware(['auth', 'role:admin,ketua'])
     Route::put('/kelola-user/{user}', [UserController::class, 'update'])->name('kelola-user.update');
     Route::delete('/kelola-user/{user}', [UserController::class, 'destroy'])->name('kelola-user.destroy');
     Route::patch('/kelola-user/{user}/toggle-status', [UserController::class, 'toggleStatus'])->name('kelola-user.toggle-status');
+
+    Route::get('/kelola-lingkungan', [LingkunganController::class, 'index'])->name('kelola-lingkungan');
+    Route::post('/kelola-lingkungan', [LingkunganController::class, 'store'])->name('kelola-lingkungan.store');
+    Route::put('/kelola-lingkungan/{id}', [LingkunganController::class, 'update'])->name('kelola-lingkungan.update');
+    Route::delete('/kelola-lingkungan/{id}', [LingkunganController::class, 'destroy'])->name('kelola-lingkungan.destroy');
 
     // Manajemen
     Route::get('/pengepul', [PengepulController::class, 'index'])->name('pengepul');

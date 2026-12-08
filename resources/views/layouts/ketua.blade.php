@@ -970,6 +970,9 @@
             <a href="{{ route('ketua.kelola-user') }}" class="nav-link {{ request()->routeIs('ketua.kelola-user*') ? 'active' : '' }}">
                 <i class="fas fa-user-cog"></i> Kelola User
             </a>
+            <a href="{{ route('ketua.kelola-lingkungan') }}" class="nav-link {{ request()->routeIs('ketua.kelola-lingkungan*') ? 'active' : '' }}">
+                <i class="fas fa-map-marker-alt"></i> Kelola Lingkungan
+            </a>
             <a href="{{ route('ketua.pengepul') }}" class="nav-link {{ request()->routeIs('ketua.pengepul*', 'ketua.katalog*') ? 'active' : '' }}">
                 <i class="fas fa-truck"></i> Bank Sampah Induk
             </a>

@@ -34,12 +34,31 @@ class KategoriSampahController extends Controller
 
     public function store(Request $request)
     {
+        $request->merge([
+            'jenis' => trim((string) $request->jenis),
+            'satuan' => trim((string) $request->satuan),
+        ]);
+
         $request->validate([
             'kelompok' => 'required|in:Sampah,Minyak Jelantah',
             'jenis' => 'required|string|max:100',
             'satuan' => 'required|string|max:50',
             'keterangan' => 'nullable|string',
+        ], [
+            'jenis.required' => 'Jenis sampah wajib diisi.',
+            'satuan.required' => 'Satuan wajib diisi.',
         ]);
+
+        $exists = DB::table('kategori_sampah')
+            ->where('kelompok', $request->kelompok)
+            ->whereRaw('LOWER(jenis) = LOWER(?)', [$request->jenis])
+            ->exists();
+
+        if ($exists) {
+            return redirect()->back()
+                ->withInput()
+                ->withErrors(['jenis' => "Jenis sampah \"{$request->jenis}\" sudah terdaftar pada kategori {$request->kelompok}."]);
+        }
 
         DB::table('kategori_sampah')->insert([
             'kelompok' => $request->kelompok,

@@ -37,6 +37,8 @@ class UserController extends Controller
 
     public function store(Request $request)
     {
+        $request->merge(['username' => trim((string) $request->username)]);
+
         $request->validate([
             'username' => 'required|string|max:50|unique:users,username',
             'role'     => 'required|in:pengurus,petugas',
@@ -47,6 +49,10 @@ class UserController extends Controller
             'password.min'       => 'Password minimal 6 karakter.',
             'password.confirmed' => 'Konfirmasi password tidak cocok.',
         ]);
+
+        if (User::whereRaw('LOWER(username) = LOWER(?)', [$request->username])->exists()) {
+            return back()->withInput()->withErrors(['username' => 'Username sudah dipakai.']);
+        }
 
         User::create([
             'name'     => $request->username,

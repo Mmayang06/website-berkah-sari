@@ -144,20 +144,22 @@
     document.addEventListener('DOMContentLoaded', function () {
         var btnTambah = document.getElementById('btnTambahJenis');
         var modalEl = document.getElementById('modalTambahJenis');
-        
+
+        function openTambahJenisModal() {
+            if (!modalEl) return;
+            var modal = bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl);
+            modal.show();
+        }
+
         if (btnTambah && modalEl) {
             btnTambah.addEventListener('click', function (e) {
                 e.preventDefault();
-                var modal = bootstrap.Modal.getOrCreateInstance(modalEl);
-                modal.show();
+                openTambahJenisModal();
             });
         }
 
         @if($errors->any())
-        if (modalEl) {
-            var modal = bootstrap.Modal.getOrCreateInstance(modalEl);
-            modal.show();
-        }
+        openTambahJenisModal();
         @endif
     });
 </script>

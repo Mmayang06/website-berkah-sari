@@ -24,21 +24,29 @@ class PengepulController extends Controller
 
     public function store(Request $request)
     {
+        $request->merge(['nama_pengepul' => trim((string) $request->nama_pengepul)]);
+
         $request->validate([
             'nama_pengepul' => 'required|string|max:100',
             'alamat' => 'nullable|string',
             'kontak' => 'nullable|string|max:50',
             'logo' => 'nullable|image|mimes:jpeg,png,jpg,svg,webp|max:2048',
+        ], [
+            'nama_pengepul.required' => 'Nama Bank Sampah Induk wajib diisi.',
         ]);
 
         $columns = Schema::getColumnListing('pengepul');
-        $insertData = [];
+        $namaCol = in_array('nama_pengepul', $columns) ? 'nama_pengepul' : 'nama';
+        $nama = $request->nama_pengepul;
 
-        if (in_array('nama_pengepul', $columns)) {
-            $insertData['nama_pengepul'] = $request->nama_pengepul;
-        } elseif (in_array('nama', $columns)) {
-            $insertData['nama'] = $request->nama_pengepul;
+        if (DB::table('pengepul')->whereRaw("LOWER({$namaCol}) = LOWER(?)", [$nama])->exists()) {
+            return redirect()->back()
+                ->withInput()
+                ->withErrors(['nama_pengepul' => "Bank Sampah Induk \"{$nama}\" sudah terdaftar."]);
         }
+
+        $insertData = [];
+        $insertData[$namaCol] = $nama;
 
         if (in_array('alamat', $columns)) {
             $insertData['alamat'] = $request->alamat;
