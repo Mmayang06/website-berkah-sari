@@ -3,52 +3,6 @@
 @section('title', 'Kelola Lingkungan - Silih Asih')
 @section('page-title', 'Kelola Lingkungan')
 
-@push('styles')
-<style>
-    .card.border-light {
-        border-radius: 14px;
-        border: 1px solid rgba(15, 66, 41, .06) !important;
-        box-shadow: 0 2px 8px rgba(15, 66, 41, .03) !important;
-    }
-    .form-control-custom.is-invalid-custom {
-        border-color: #dc2626;
-        box-shadow: 0 0 0 3px rgba(220, 38, 38, .08);
-    }
-    .form-feedback-custom {
-        display: flex;
-        align-items: center;
-        gap: 6px;
-        font-size: .78rem;
-        margin-top: 6px;
-        font-weight: 500;
-    }
-    .form-feedback-custom.invalid-custom {
-        color: #dc2626;
-    }
-    .table-btn-action.delete:hover {
-        background-color: #dc2626;
-        border-color: #dc2626;
-        color: #fff;
-    }
-    .table-footer-control .pagination .page-link {
-        border-radius: 8px;
-        color: var(--dark);
-        font-size: .82rem;
-        font-weight: 600;
-        padding: .35rem .7rem;
-        background: #F8FAF9;
-    }
-    .table-footer-control .pagination .page-item.active .page-link {
-        background: var(--primary);
-        color: #fff;
-    }
-    .table-footer-control .pagination .page-item.disabled .page-link {
-        opacity: .45;
-        pointer-events: none;
-    }
-</style>
-@endpush
-
 @section('content')
 
 <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
@@ -65,7 +19,6 @@
     </button>
 </div>
 
-{{-- Daftar Lingkungan (Template Basic Tables) --}}
 <div class="table-card-custom mb-4">
     <div class="table-header-control">
         <div class="table-search-box">
@@ -141,7 +94,6 @@
     </div>
 </div>
 
-{{-- Modal Tambah Lingkungan (Template UI Forms) --}}
 <div class="modal fade" id="modalTambahLingkungan" tabindex="-1" aria-labelledby="modalTambahLingkunganLabel" aria-hidden="true" data-bs-backdrop="static">
     <div class="modal-dialog modal-dialog-centered" style="max-width: 520px;">
         <div class="modal-content modal-card-custom">
@@ -179,7 +131,6 @@
     </div>
 </div>
 
-{{-- Modal Edit Lingkungan --}}
 <div class="modal fade" id="modalEditLingkungan" tabindex="-1" aria-labelledby="modalEditLingkunganLabel" aria-hidden="true" data-bs-backdrop="static">
     <div class="modal-dialog modal-dialog-centered" style="max-width: 480px;">
         <div class="modal-content modal-card-custom">
@@ -208,7 +159,6 @@
     </div>
 </div>
 
-{{-- Modal Hapus Lingkungan --}}
 <div class="modal fade" id="modalHapusLingkungan" tabindex="-1" aria-labelledby="modalHapusLingkunganLabel" aria-hidden="true" data-bs-backdrop="static">
     <div class="modal-dialog modal-dialog-centered" style="max-width: 480px;">
         <div class="modal-content modal-card-custom">

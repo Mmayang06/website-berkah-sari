@@ -5,16 +5,6 @@
 
 @push('styles')
 <style>
-    .petugas-sidebar,
-    .topbar-toggle,
-    .topbar-search {
-        display: none !important;
-    }
-
-    .petugas-main {
-        margin-left: 0 !important;
-    }
-
     .pilih-card {
         display: flex;
         flex-direction: column;

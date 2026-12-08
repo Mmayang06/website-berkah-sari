@@ -3,131 +3,6 @@
 @section('title', 'Dashboard Ketua - Silih Asih')
 @section('page-title', 'Dashboard')
 
-@push('styles')
-<style>
-    .db-wrap { display: flex; flex-direction: column; gap: 24px; }
-
-    .top-row { display: flex; flex-direction: column; gap: 20px; }
-    .metric-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 16px; }
-
-    .metric-card {
-        background: #fff;
-        border-radius: 12px;
-        padding: 22px 20px;
-        box-shadow: 0 2px 20px rgba(0,0,0,.06);
-        display: flex;
-        flex-direction: column;
-        justify-content: space-between;
-        min-height: 170px;
-        position: relative;
-    }
-    .metric-top {
-        display: flex;
-        justify-content: space-between;
-        align-items: flex-start;
-    }
-    .metric-label {
-        color: var(--secondary);
-        font-size: 0.8rem;
-        font-weight: 500;
-    }
-    .metric-value {
-        font-family: 'Jost', sans-serif;
-        font-weight: 700;
-        font-size: 1.6rem;
-        color: var(--dark);
-        line-height: 1;
-        margin: 10px 0 6px;
-    }
-    .metric-change {
-        font-size: 0.73rem;
-        font-weight: 600;
-        display: flex;
-        align-items: center;
-        gap: 4px;
-        white-space: nowrap;
-    }
-    .metric-change.up { color: var(--primary); }
-
-    .mid-row { display: grid; grid-template-columns: 1fr; gap: 20px; }
-
-    .chart-card {
-        background: #fff;
-        border-radius: 12px;
-        padding: 24px;
-        box-shadow: 0 2px 20px rgba(0,0,0,.06);
-    }
-    .card-head {
-        display: flex;
-        justify-content: space-between;
-        align-items: flex-start;
-        margin-bottom: 4px;
-    }
-    .card-title {
-        font-family: 'Jost', sans-serif;
-        font-weight: 700;
-        font-size: 1rem;
-        color: var(--dark);
-        margin: 0;
-    }
-    .card-subtitle {
-        font-size: 0.75rem;
-        color: var(--secondary);
-        margin: 0;
-    }
-    .legend-dot {
-        display: inline-block;
-        width: 8px;
-        height: 8px;
-        border-radius: 50%;
-        margin-right: 4px;
-    }
-    .chart-legend {
-        display: flex;
-        gap: 16px;
-        font-size: 0.75rem;
-        color: var(--secondary);
-        align-items: center;
-    }
-
-    .bar-chart-wrap { margin-top: 20px; }
-    .bar-group-row {
-        display: flex;
-        align-items: flex-end;
-        gap: 8px;
-        height: 160px;
-        border-bottom: 1px solid #f0f5f0;
-        padding-bottom: 0;
-    }
-    .bar-group {
-        flex: 1;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: 3px;
-        height: 100%;
-        justify-content: flex-end;
-    }
-    .bars { display: flex; gap: 3px; align-items: flex-end; }
-    .bar {
-        width: 12px;
-        border-radius: 3px 3px 0 0;
-        transition: opacity .2s;
-    }
-    .bar:hover { opacity: .75; }
-    .bar.b1 { background: var(--dark); }
-    .bar.b2 { background: var(--primary); }
-    .bar-label { font-size: 0.68rem; color: #aab4ab; margin-top: 5px; }
-
-    @media (max-width: 1200px) {
-        .metric-row { grid-template-columns: repeat(3, 1fr); }
-    }
-    @media (max-width: 768px) {
-        .metric-row { grid-template-columns: 1fr; }
-    }
-</style>
-@endpush
-
 @section('content')
 @php
     $minyak = $koleksi->total_minyak ?? 0;
@@ -138,7 +13,7 @@
 <div class="db-wrap">
 
     <div class="top-row">
-        <div class="metric-row">
+        <div class="metric-row metric-row-5">
             <div class="metric-card">
                 <div class="metric-top">
                     <span class="metric-label">Total Minyak Jelantah</span>

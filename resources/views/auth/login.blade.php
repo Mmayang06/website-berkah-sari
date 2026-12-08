@@ -68,7 +68,7 @@
             color: var(--dark);
         }
 
-        /* Spark Admin Login Canvas & Ambient Shapes */
+        /* Latar belakang halaman login */
         .login-wrap {
             flex: 1;
             display: flex;

@@ -27,13 +27,6 @@
         border-color: var(--primary);
         color: #fff;
     }
-    .badge-table.neutral {
-        background: #F4F6F5;
-        color: #6C7E75;
-    }
-    .badge-table.neutral::before {
-        background: #8C9B93;
-    }
     .table-custom tbody tr.row-clickable {
         cursor: pointer;
     }
