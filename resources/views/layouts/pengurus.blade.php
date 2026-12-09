@@ -30,6 +30,9 @@
 
     <header class="admin-topbar">
         <div class="topbar-left">
+            <button type="button" class="topbar-menu-toggle d-lg-none" id="sidebarToggle" aria-label="Buka menu" aria-expanded="false">
+                <i class="fas fa-bars"></i>
+            </button>
             <a href="{{ route('pengurus.dashboard') }}" class="topbar-brand">
                 <h1>Silih Asih</h1>
             </a>
@@ -37,9 +40,9 @@
 
         <div class="topbar-right">
             <div class="dropdown h-100">
-                <div class="topbar-btn d-none d-lg-flex h-100" data-bs-toggle="dropdown" id="profileDropdown"
+                <div class="topbar-btn d-flex h-100" data-bs-toggle="dropdown" id="profileDropdown"
                     style="gap:12px;cursor:pointer;">
-                    <div class="text-end">
+                    <div class="text-end d-none d-sm-block">
                         <div style="font-family:'Jost',sans-serif;font-weight:700;font-size:0.95rem;line-height:1.2;color:#fff;">Pengurus</div>
                         <div style="font-size:0.72rem;color:rgba(255,255,255,0.8);">Pengurus</div>
                     </div>
@@ -62,6 +65,12 @@
     </header>
 
     <aside class="admin-sidebar" id="adminSidebar">
+        <div class="sidebar-mobile-header">
+            <span class="sidebar-mobile-title">Menu Utama</span>
+            <button type="button" class="sidebar-close-btn" id="sidebarClose" aria-label="Tutup menu">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
         <nav class="sidebar-nav">
             <div class="nav-section-label">Utama</div>
             <a href="{{ route('pengurus.dashboard') }}" class="nav-link {{ request()->routeIs('pengurus.dashboard') ? 'active' : '' }}">
@@ -103,6 +112,7 @@
 
     @include('partials.toast-success')
     @include('partials.table-pagination')
+    @include('partials.sidebar-toggle')
 
     @stack('scripts')
 </body>

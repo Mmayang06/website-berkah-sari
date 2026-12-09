@@ -20,6 +20,26 @@
         gap: 0;
     }
 
+    .topbar-menu-toggle {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 40px;
+        height: 40px;
+        margin-left: 14px;
+        border: 1px solid rgba(15, 66, 41, 0.12);
+        border-radius: 10px;
+        background: #f5f8f5;
+        color: var(--dark);
+        font-size: 1.05rem;
+        cursor: pointer;
+        transition: background-color 0.2s;
+    }
+
+    .topbar-menu-toggle:hover {
+        background: var(--light);
+    }
+
     .topbar-brand {
         display: flex;
         align-items: center;
@@ -202,9 +222,53 @@
         flex: 1;
         padding: 28px 30px;
     }
+    .sidebar-backdrop {
+        display: none;
+        position: fixed;
+        inset: 0;
+        background: rgba(11, 19, 15, 0.45);
+        z-index: 1051;
+    }
+    .sidebar-backdrop.show {
+        display: block;
+    }
+    .sidebar-mobile-header {
+        display: none;
+        align-items: center;
+        justify-content: space-between;
+        padding: 4px 20px 14px;
+        margin-bottom: 4px;
+        border-bottom: 1px solid #e6f0e6;
+    }
+    .sidebar-mobile-title {
+        font-family: 'Jost', sans-serif;
+        font-weight: 700;
+        font-size: 1.25rem;
+        color: var(--dark);
+    }
+    .sidebar-close-btn {
+        width: 34px;
+        height: 34px;
+        border: none;
+        border-radius: 8px;
+        background: #f5f8f5;
+        color: var(--dark);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+    }
     @media (max-width: 991.98px) {
-        .admin-sidebar { transform: translateX(-100%); }
+        .admin-sidebar {
+            top: 0;
+            height: 100vh;
+            padding-top: 16px;
+            z-index: 1052;
+            transform: translateX(-100%);
+            box-shadow: 4px 0 24px rgba(0, 0, 0, 0.14);
+        }
         .admin-sidebar.show { transform: translateX(0); }
+        .sidebar-mobile-header { display: flex; }
         .admin-main { margin-left: 0; }
     }
 @else
@@ -268,6 +332,22 @@
         padding: 28px 30px;
     }
 @endif
+
+    @media (max-width: 991.98px) {
+        .topbar-brand {
+            padding: 0 14px;
+        }
+        .topbar-brand h1 {
+            font-size: 1.45rem;
+        }
+        .topbar-btn {
+            padding: 0 16px;
+        }
+        .admin-content,
+        .petugas-content {
+            padding: 20px 16px;
+        }
+    }
 
     /* Modal & form */
     .modal { z-index: 1060 !important; }
@@ -810,6 +890,7 @@
         .no-print,
         .admin-topbar,
         .admin-sidebar,
+        .sidebar-backdrop,
         .filter-card,
         .table-search-box,
         .btn-table-action,

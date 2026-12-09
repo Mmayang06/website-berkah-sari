@@ -44,9 +44,9 @@
 
         <div class="topbar-right">
             <div class="dropdown h-100">
-                <div class="topbar-btn d-none d-lg-flex h-100" data-bs-toggle="dropdown" id="petugasProfileDropdown"
+                <div class="topbar-btn d-flex h-100" data-bs-toggle="dropdown" id="petugasProfileDropdown"
                     style="gap:12px;cursor:pointer;">
-                    <div class="text-end">
+                    <div class="text-end d-none d-sm-block">
                         <div style="font-family:'Jost',sans-serif;font-weight:700;font-size:0.95rem;line-height:1.2;color:#fff;">Petugas</div>
                         <div style="font-size:0.72rem;color:rgba(255,255,255,0.8);">Petugas Input</div>
                     </div>
