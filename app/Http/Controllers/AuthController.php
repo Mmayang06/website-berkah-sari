@@ -10,6 +10,13 @@ class AuthController extends Controller
     public function showLogin(Request $request)
     {
         if (Auth::check()) {
+            if (! Auth::user()->isAktif()) {
+                $this->forceLogout($request);
+
+                return redirect()->route('portal.login')
+                    ->withErrors(['username' => 'Akun Anda sedang dinonaktifkan. Silakan hubungi Ketua.']);
+            }
+
             return redirect()->route($this->dashboardRoute(Auth::user()->role));
         }
 
@@ -29,6 +36,14 @@ class AuthController extends Controller
                 ->onlyInput('username');
         }
 
+        if (! Auth::user()->isAktif()) {
+            $this->forceLogout($request);
+
+            return back()
+                ->withErrors(['username' => 'Akun Anda sedang dinonaktifkan. Silakan hubungi Ketua.'])
+                ->onlyInput('username');
+        }
+
         $request->session()->regenerate();
 
         return redirect()->route($this->dashboardRoute(Auth::user()->role));
@@ -36,11 +51,16 @@ class AuthController extends Controller
 
     public function logout(Request $request)
     {
+        $this->forceLogout($request);
+
+        return redirect()->route('portal.login');
+    }
+
+    private function forceLogout(Request $request): void
+    {
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
-
-        return redirect()->route('portal.login');
     }
 
     private function dashboardRoute(?string $role): string
