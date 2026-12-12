@@ -52,6 +52,8 @@ Route::prefix('ketua')->name('ketua.')->middleware(['auth', 'role:admin,ketua'])
 
     Route::get('/kategori-sampah', [KategoriSampahController::class, 'index'])->name('kategori-sampah');
     Route::post('/kategori-sampah', [KategoriSampahController::class, 'store'])->name('kategori-sampah.store');
+    Route::put('/kategori-sampah/{id}', [KategoriSampahController::class, 'update'])->name('kategori-sampah.update');
+    Route::delete('/kategori-sampah/{id}', [KategoriSampahController::class, 'destroy'])->name('kategori-sampah.destroy');
     Route::get('/daftar-kategori/{jenis?}', [KategoriSampahController::class, 'daftar'])->name('daftar-kategori');
 
     Route::get('/penyetoran', [PenyetoranIndukController::class, 'index'])->name('penyetoran');
@@ -118,6 +120,8 @@ Route::prefix('pengurus')->name('pengurus.')->middleware(['auth', 'role:pengurus
 
     Route::get('/kategori-sampah', [KategoriSampahController::class, 'index'])->name('kategori-sampah');
     Route::post('/kategori-sampah', [KategoriSampahController::class, 'store'])->name('kategori-sampah.store');
+    Route::put('/kategori-sampah/{id}', [KategoriSampahController::class, 'update'])->name('kategori-sampah.update');
+    Route::delete('/kategori-sampah/{id}', [KategoriSampahController::class, 'destroy'])->name('kategori-sampah.destroy');
     Route::get('/daftar-kategori/{jenis?}', [KategoriSampahController::class, 'daftar'])->name('daftar-kategori');
 
     Route::get('/penyetoran', [PenyetoranIndukController::class, 'index'])->name('penyetoran');

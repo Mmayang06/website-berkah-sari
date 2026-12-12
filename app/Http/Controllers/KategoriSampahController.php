@@ -12,6 +12,11 @@ class KategoriSampahController extends Controller
         return request()->is('ketua*') ? 'ketua' : 'pengurus';
     }
 
+    private function redirectJenis(?string $kelompok): string
+    {
+        return $kelompok === 'Minyak Jelantah' ? 'minyak-jelantah' : 'sampah';
+    }
+
     public function index()
     {
         $role = $this->getRole();
@@ -66,10 +71,87 @@ class KategoriSampahController extends Controller
             'keterangan' => $request->keterangan,
         ]);
 
-        $redirectJenis = ($request->kelompok === 'Minyak Jelantah') ? 'minyak-jelantah' : 'sampah';
         $role = $this->getRole();
 
-        return redirect()->route("{$role}.daftar-kategori", $redirectJenis)
+        return redirect()->route("{$role}.daftar-kategori", $this->redirectJenis($request->kelompok))
             ->with('success', 'Jenis sampah berhasil ditambahkan');
+    }
+
+    public function update(Request $request, $id)
+    {
+        $role = $this->getRole();
+        $kategori = DB::table('kategori_sampah')->where('id_kategori', $id)->first();
+
+        if (!$kategori) {
+            return redirect()->route("{$role}.daftar-kategori", 'sampah')
+                ->with('error', 'Data jenis sampah tidak ditemukan.');
+        }
+
+        $request->merge([
+            'edit_jenis' => $this->normalizeSpaces($request->edit_jenis),
+            'edit_satuan' => $this->normalizeSpaces($request->edit_satuan),
+        ]);
+
+        $request->validate([
+            'edit_jenis' => 'required|string|max:100',
+            'edit_satuan' => 'required|string|max:50',
+            'edit_keterangan' => 'nullable|string',
+        ], [
+            'edit_jenis.required' => 'Jenis sampah wajib diisi.',
+            'edit_satuan.required' => 'Satuan wajib diisi.',
+        ]);
+
+        $existing = $this->findDuplicateName('kategori_sampah', 'jenis', $request->edit_jenis, 'id_kategori', $id, [
+            'kelompok' => $kategori->kelompok,
+        ]);
+
+        $redirectJenis = $this->redirectJenis($kategori->kelompok);
+
+        if ($existing !== null) {
+            return redirect()->route("{$role}.daftar-kategori", $redirectJenis)
+                ->with('error', $this->duplicateNameMessage("Jenis sampah ({$kategori->kelompok})", $request->edit_jenis, $existing));
+        }
+
+        DB::table('kategori_sampah')
+            ->where('id_kategori', $id)
+            ->update([
+                'jenis' => $request->edit_jenis,
+                'satuan' => $request->edit_satuan,
+                'keterangan' => $request->edit_keterangan,
+            ]);
+
+        return redirect()->route("{$role}.daftar-kategori", $redirectJenis)
+            ->with('success', "Jenis sampah \"{$request->edit_jenis}\" berhasil diperbarui!");
+    }
+
+    public function destroy($id)
+    {
+        $role = $this->getRole();
+        $kategori = DB::table('kategori_sampah')->where('id_kategori', $id)->first();
+
+        if (!$kategori) {
+            return redirect()->route("{$role}.daftar-kategori", 'sampah')
+                ->with('error', 'Data jenis sampah tidak ditemukan.');
+        }
+
+        $redirectJenis = $this->redirectJenis($kategori->kelompok);
+
+        if ($kategori->kelompok === 'Minyak Jelantah') {
+            return redirect()->route("{$role}.daftar-kategori", $redirectJenis)
+                ->with('error', 'Kategori utama Minyak Jelantah tidak dapat dihapus.');
+        }
+
+        $usedInSetoran = DB::table('detail_setoran')->where('id_kategori', $id)->exists();
+        $usedInHarga = DB::table('harga_pengepul')->where('id_kategori', $id)->exists();
+
+        if ($usedInSetoran || $usedInHarga) {
+            return redirect()->route("{$role}.daftar-kategori", $redirectJenis)
+                ->with('error', "Jenis sampah \"{$kategori->jenis}\" tidak dapat dihapus karena sudah memiliki riwayat setoran atau harga pengepul.");
+        }
+
+        DB::table('kategori_sampah')->where('id_kategori', $id)->delete();
+
+        return redirect()->route("{$role}.daftar-kategori", $redirectJenis)
+            ->with('success', "Jenis sampah \"{$kategori->jenis}\" berhasil dihapus!");
     }
 }
