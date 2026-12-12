@@ -28,10 +28,54 @@ class PenyetoranIndukController extends Controller
             ->get();
 
         $transferredKeys = $this->getTransferredTabunganKeys();
+        $penyetoranIds = $daftarPenyetoran->pluck('id_penyetoran')->all();
+        $detailByPenyetoran = collect();
+
+        if (!empty($penyetoranIds)) {
+            $detailByPenyetoran = DB::table('detail_setoran as ds')
+                ->join('setoran_sampah as s', 'ds.id_setoran', '=', 's.id_setoran')
+                ->join('kategori_sampah as k', 'ds.id_kategori', '=', 'k.id_kategori')
+                ->leftJoin('donatur as d', 's.id_donatur', '=', 'd.id_donatur')
+                ->leftJoin('lingkungan as l', 'd.id_lingkungan', '=', 'l.id_lingkungan')
+                ->whereIn('ds.id_penyetoran', $penyetoranIds)
+                ->select(
+                    'ds.id_penyetoran',
+                    's.tanggal',
+                    DB::raw('COALESCE(l.nama_lingkungan, d.nama_donatur, "-") as nama_lingkungan'),
+                    'k.jenis as jenis_sampah',
+                    'k.satuan',
+                    'ds.total as berat',
+                    'ds.harga_total'
+                )
+                ->orderBy('nama_lingkungan')
+                ->orderBy('s.tanggal', 'desc')
+                ->get()
+                ->groupBy('id_penyetoran');
+        }
+
         foreach ($daftarPenyetoran as $row) {
             $blockReason = $this->getCancelBlockReason($row, $transferredKeys);
             $row->can_cancel = $blockReason === null;
             $row->cancel_lock_reason = $blockReason;
+
+            $items = ($detailByPenyetoran->get($row->id_penyetoran) ?? collect())->map(function ($d) {
+                return [
+                    'tanggal' => Carbon::parse($d->tanggal)->format('d/m/Y'),
+                    'lingkungan' => $d->nama_lingkungan,
+                    'jenis' => $d->jenis_sampah,
+                    'berat' => number_format((float) $d->berat, 2, ',', '.') . ' ' . $d->satuan,
+                    'nilai' => 'Rp ' . number_format((float) $d->harga_total, 0, ',', '.'),
+                ];
+            })->values()->all();
+
+            $row->detail_payload = [
+                'tanggal_setor' => Carbon::parse($row->tanggal_setor)->format('d/m/Y'),
+                'pengepul' => $row->nama_pengepul,
+                'total_berat' => number_format((float) $row->total_berat, 2, ',', '.') . ' kg',
+                'total_nilai' => 'Rp ' . number_format((float) $row->total_pendapatan, 0, ',', '.'),
+                'catatan' => $row->catatan ?: '-',
+                'items' => $items,
+            ];
         }
 
         $setoranBelumSetor = DB::table('detail_setoran as ds')
