@@ -35,8 +35,8 @@ class KategoriSampahController extends Controller
     public function store(Request $request)
     {
         $request->merge([
-            'jenis' => trim((string) $request->jenis),
-            'satuan' => trim((string) $request->satuan),
+            'jenis' => $this->normalizeSpaces($request->jenis),
+            'satuan' => $this->normalizeSpaces($request->satuan),
         ]);
 
         $request->validate([
@@ -49,15 +49,14 @@ class KategoriSampahController extends Controller
             'satuan.required' => 'Satuan wajib diisi.',
         ]);
 
-        $exists = DB::table('kategori_sampah')
-            ->where('kelompok', $request->kelompok)
-            ->whereRaw('LOWER(jenis) = LOWER(?)', [$request->jenis])
-            ->exists();
+        $existing = $this->findDuplicateName('kategori_sampah', 'jenis', $request->jenis, null, null, [
+            'kelompok' => $request->kelompok,
+        ]);
 
-        if ($exists) {
+        if ($existing !== null) {
             return redirect()->back()
                 ->withInput()
-                ->withErrors(['jenis' => "Jenis sampah \"{$request->jenis}\" sudah terdaftar pada kategori {$request->kelompok}."]);
+                ->withErrors(['jenis' => $this->duplicateNameMessage("Jenis sampah ({$request->kelompok})", $request->jenis, $existing)]);
         }
 
         DB::table('kategori_sampah')->insert([

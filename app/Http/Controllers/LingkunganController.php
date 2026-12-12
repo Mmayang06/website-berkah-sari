@@ -20,7 +20,7 @@ class LingkunganController extends Controller
 
     public function store(Request $request)
     {
-        $request->merge(['nama_lingkungan' => trim((string) $request->nama_lingkungan)]);
+        $request->merge(['nama_lingkungan' => $this->normalizeSpaces($request->nama_lingkungan)]);
 
         $request->validate([
             'nama_lingkungan' => 'required|string|max:100',
@@ -30,14 +30,12 @@ class LingkunganController extends Controller
         ]);
 
         $nama = $request->nama_lingkungan;
-        $exists = DB::table('lingkungan')
-            ->whereRaw('LOWER(nama_lingkungan) = LOWER(?)', [$nama])
-            ->exists();
+        $existing = $this->findDuplicateName('lingkungan', 'nama_lingkungan', $nama);
 
-        if ($exists) {
+        if ($existing !== null) {
             return redirect()->back()
                 ->withInput()
-                ->withErrors(['nama_lingkungan' => "Lingkungan \"{$nama}\" sudah terdaftar."]);
+                ->withErrors(['nama_lingkungan' => $this->duplicateNameMessage('Lingkungan', $nama, $existing)]);
         }
 
         DB::table('lingkungan')->insert([
@@ -55,7 +53,7 @@ class LingkunganController extends Controller
             return redirect()->route('ketua.kelola-lingkungan')->with('error', 'Data lingkungan tidak ditemukan.');
         }
 
-        $request->merge(['edit_nama_lingkungan' => trim((string) $request->edit_nama_lingkungan)]);
+        $request->merge(['edit_nama_lingkungan' => $this->normalizeSpaces($request->edit_nama_lingkungan)]);
 
         $request->validate([
             'edit_nama_lingkungan' => 'required|string|max:100',
@@ -65,14 +63,11 @@ class LingkunganController extends Controller
         ]);
 
         $nama = $request->edit_nama_lingkungan;
-        $exists = DB::table('lingkungan')
-            ->where('id_lingkungan', '!=', $id)
-            ->whereRaw('LOWER(nama_lingkungan) = LOWER(?)', [$nama])
-            ->exists();
+        $existing = $this->findDuplicateName('lingkungan', 'nama_lingkungan', $nama, 'id_lingkungan', $id);
 
-        if ($exists) {
+        if ($existing !== null) {
             return redirect()->route('ketua.kelola-lingkungan')
-                ->with('error', "Lingkungan \"{$nama}\" sudah terdaftar.");
+                ->with('error', $this->duplicateNameMessage('Lingkungan', $nama, $existing));
         }
 
         DB::table('lingkungan')

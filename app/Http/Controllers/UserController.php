@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Validation\Rule;
 
 class UserController extends Controller
 {
@@ -37,21 +36,23 @@ class UserController extends Controller
 
     public function store(Request $request)
     {
-        $request->merge(['username' => trim((string) $request->username)]);
+        $request->merge(['username' => $this->normalizeSpaces($request->username)]);
 
         $request->validate([
-            'username' => 'required|string|max:50|unique:users,username',
+            'username' => 'required|string|max:50',
             'role'     => 'required|in:pengurus,petugas',
             'password' => 'required|string|min:6|confirmed',
         ], [
             'username.required'  => 'Username wajib diisi.',
-            'username.unique'    => 'Username sudah dipakai.',
             'password.min'       => 'Password minimal 6 karakter.',
             'password.confirmed' => 'Konfirmasi password tidak cocok.',
         ]);
 
-        if (User::whereRaw('LOWER(username) = LOWER(?)', [$request->username])->exists()) {
-            return back()->withInput()->withErrors(['username' => 'Username sudah dipakai.']);
+        $existing = $this->findDuplicateName('users', 'username', $request->username);
+        if ($existing !== null) {
+            return back()->withInput()->withErrors([
+                'username' => $this->duplicateNameMessage('Username', $request->username, $existing),
+            ]);
         }
 
         User::create([
@@ -67,13 +68,18 @@ class UserController extends Controller
 
     public function update(Request $request, User $user)
     {
+        $request->merge(['username' => $this->normalizeSpaces($request->username)]);
+
         $request->validate([
-            'username' => ['required', 'string', 'max:50', Rule::unique('users', 'username')->ignore($user->id)],
+            'username' => ['required', 'string', 'max:50'],
             'role'     => 'required|in:admin,ketua,pengurus,petugas',
             'password' => 'nullable|string|min:6',
-        ], [
-            'username.unique' => 'Username sudah dipakai user lain.',
         ]);
+
+        $existing = $this->findDuplicateName('users', 'username', $request->username, 'id', $user->id);
+        if ($existing !== null) {
+            return back()->with('error', $this->duplicateNameMessage('Username', $request->username, $existing));
+        }
 
         $data = [
             'name'     => $request->username,

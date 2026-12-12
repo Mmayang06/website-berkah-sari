@@ -24,7 +24,7 @@ class PengepulController extends Controller
 
     public function store(Request $request)
     {
-        $request->merge(['nama_pengepul' => trim((string) $request->nama_pengepul)]);
+        $request->merge(['nama_pengepul' => $this->normalizeSpaces($request->nama_pengepul)]);
 
         $request->validate([
             'nama_pengepul' => 'required|string|max:100',
@@ -39,10 +39,11 @@ class PengepulController extends Controller
         $namaCol = in_array('nama_pengepul', $columns) ? 'nama_pengepul' : 'nama';
         $nama = $request->nama_pengepul;
 
-        if (DB::table('pengepul')->whereRaw("LOWER({$namaCol}) = LOWER(?)", [$nama])->exists()) {
+        $existing = $this->findDuplicateName('pengepul', $namaCol, $nama);
+        if ($existing !== null) {
             return redirect()->back()
                 ->withInput()
-                ->withErrors(['nama_pengepul' => "Bank Sampah Induk \"{$nama}\" sudah terdaftar."]);
+                ->withErrors(['nama_pengepul' => $this->duplicateNameMessage('Bank Sampah Induk', $nama, $existing)]);
         }
 
         $insertData = [];
