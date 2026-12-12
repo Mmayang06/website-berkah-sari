@@ -58,7 +58,6 @@ Route::prefix('ketua')->name('ketua.')->middleware(['auth', 'role:admin,ketua'])
 
     Route::get('/penyetoran', [PenyetoranIndukController::class, 'index'])->name('penyetoran');
     Route::post('/penyetoran', [PenyetoranIndukController::class, 'store'])->name('penyetoran.store');
-    Route::delete('/penyetoran/{id}', [PenyetoranIndukController::class, 'destroy'])->name('penyetoran.destroy');
 
     Route::get('/tabungan-lingkungan', [TabunganLingkunganController::class, 'index'])->name('tabungan-lingkungan');
     Route::post('/tabungan-lingkungan/update-status', [TabunganLingkunganController::class, 'updateStatus'])->name('tabungan-lingkungan.update-status');
@@ -126,7 +125,6 @@ Route::prefix('pengurus')->name('pengurus.')->middleware(['auth', 'role:pengurus
 
     Route::get('/penyetoran', [PenyetoranIndukController::class, 'index'])->name('penyetoran');
     Route::post('/penyetoran', [PenyetoranIndukController::class, 'store'])->name('penyetoran.store');
-    Route::delete('/penyetoran/{id}', [PenyetoranIndukController::class, 'destroy'])->name('penyetoran.destroy');
 
     // Laporan
     Route::get('/laporan-bank-sampah', [LaporanController::class, 'bankSampah'])->name('laporan-bank-sampah');

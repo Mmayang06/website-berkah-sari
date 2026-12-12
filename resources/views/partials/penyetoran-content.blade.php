@@ -105,7 +105,6 @@
                     <th>Total Volume</th>
                     <th>Total Nilai</th>
                     <th>Catatan</th>
-                    <th class="text-center" style="width: 80px;">Aksi</th>
                 </tr>
             </thead>
             <tbody>
@@ -120,25 +119,10 @@
                         </td>
                         <td class="fw-bold text-success">Rp {{ number_format($row->total_pendapatan, 0, ',', '.') }}</td>
                         <td>{{ $row->catatan ?: '-' }}</td>
-                        <td class="text-center">
-                            @if($row->can_cancel)
-                                <form method="POST" action="{{ route($rolePrefix . '.penyetoran.destroy', $row->id_penyetoran) }}" onsubmit="return confirm('Batalkan penyetoran ini? Setoran yang terkait akan dikembalikan ke status belum disetor.');" class="d-inline">
-                                    @csrf
-                                    @method('DELETE')
-                                    <button type="submit" class="btn btn-sm btn-outline-danger" title="Batalkan Penyetoran" style="border-radius: 6px; padding: 3px 8px; font-size: 0.75rem;">
-                                        Batalkan
-                                    </button>
-                                </form>
-                            @else
-                                <span class="badge bg-light text-muted border" title="{{ $row->cancel_lock_reason }}" style="font-size: 0.72rem; font-weight: 500;">
-                                    <i class="fas fa-lock me-1"></i>Terkunci
-                                </span>
-                            @endif
-                        </td>
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="7" class="text-center py-5 text-muted">
+                        <td colspan="6" class="text-center py-5 text-muted">
                             <i class="fas fa-truck d-block mb-2" style="font-size:2rem; opacity:0.3; color:var(--primary);"></i>
                             Belum ada riwayat penyetoran ke Bank Sampah Induk.
                         </td>

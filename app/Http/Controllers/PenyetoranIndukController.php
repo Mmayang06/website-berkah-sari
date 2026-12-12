@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Carbon\Carbon;
 
 class PenyetoranIndukController extends Controller
@@ -27,7 +26,6 @@ class PenyetoranIndukController extends Controller
             ->orderBy('pi.id_penyetoran', 'desc')
             ->get();
 
-        $transferredKeys = $this->getTransferredTabunganKeys();
         $penyetoranIds = $daftarPenyetoran->pluck('id_penyetoran')->all();
         $detailByPenyetoran = collect();
 
@@ -54,10 +52,6 @@ class PenyetoranIndukController extends Controller
         }
 
         foreach ($daftarPenyetoran as $row) {
-            $blockReason = $this->getCancelBlockReason($row, $transferredKeys);
-            $row->can_cancel = $blockReason === null;
-            $row->cancel_lock_reason = $blockReason;
-
             $items = ($detailByPenyetoran->get($row->id_penyetoran) ?? collect())->map(function ($d) {
                 return [
                     'tanggal' => Carbon::parse($d->tanggal)->format('d/m/Y'),
@@ -199,80 +193,5 @@ class PenyetoranIndukController extends Controller
         }
 
         return redirect()->back()->with('success', "Penyetoran ke {$namaPengepul} berhasil disimpan! Data setoran terpilih telah diperbarui nilainya.");
-    }
-
-    public function destroy($id)
-    {
-        $penyetoran = DB::table('penyetoran_induk')->where('id_penyetoran', $id)->first();
-        if (!$penyetoran) {
-            return redirect()->back()->with('error', 'Data penyetoran tidak ditemukan.');
-        }
-
-        $blockReason = $this->getCancelBlockReason($penyetoran);
-        if ($blockReason !== null) {
-            return redirect()->back()->with('error', $blockReason);
-        }
-
-        DB::transaction(function () use ($id) {
-            DB::table('detail_setoran')
-                ->where('id_penyetoran', $id)
-                ->update([
-                    'id_penyetoran' => null,
-                    'harga_total' => 0,
-                ]);
-
-            DB::table('penyetoran_induk')->where('id_penyetoran', $id)->delete();
-        });
-
-        return redirect()->back()->with('success', 'Catatan penyetoran berhasil dibatalkan. Setoran terkait dikembalikan ke status belum disetor.');
-    }
-
-    /**
-     * Fetch (id_lingkungan-bulan-tahun) keys whose tabungan_lingkungan status is already Ditransfer.
-     */
-    private function getTransferredTabunganKeys(): array
-    {
-        if (!Schema::hasTable('tabungan_lingkungan')) {
-            return [];
-        }
-
-        return DB::table('tabungan_lingkungan')
-            ->where('status', 'Ditransfer')
-            ->get(['id_lingkungan', 'bulan', 'tahun'])
-            ->mapWithKeys(fn ($t) => ["{$t->id_lingkungan}-{$t->bulan}-{$t->tahun}" => true])
-            ->all();
-    }
-
-    /**
-     * Return a lock reason if the deposit can no longer be cancelled, or null if cancellation is allowed.
-     */
-    private function getCancelBlockReason(object $penyetoran, ?array $transferredKeys = null): ?string
-    {
-        $transferredKeys ??= $this->getTransferredTabunganKeys();
-
-        if (!empty($transferredKeys)) {
-            $periods = DB::table('detail_setoran as ds')
-                ->join('setoran_sampah as s', 'ds.id_setoran', '=', 's.id_setoran')
-                ->join('donatur as d', 's.id_donatur', '=', 'd.id_donatur')
-                ->where('ds.id_penyetoran', $penyetoran->id_penyetoran)
-                ->selectRaw('DISTINCT d.id_lingkungan, MONTH(s.tanggal) as bulan, YEAR(s.tanggal) as tahun')
-                ->get();
-
-            foreach ($periods as $p) {
-                if (isset($transferredKeys["{$p->id_lingkungan}-{$p->bulan}-{$p->tahun}"])) {
-                    return 'Tidak dapat dibatalkan karena tabungan lingkungan periode terkait sudah berstatus Ditransfer.';
-                }
-            }
-        }
-
-        $createdAt = $penyetoran->created_at
-            ? Carbon::parse($penyetoran->created_at)
-            : Carbon::parse($penyetoran->tanggal_setor)->endOfDay();
-
-        if (now()->gte($createdAt->copy()->addHours(24))) {
-            return 'Batas waktu pembatalan (24 jam) sudah lewat. Data sudah terkunci.';
-        }
-
-        return null;
     }
 }
