@@ -822,6 +822,9 @@
     tr.spark-page-hidden {
         display: none;
     }
+    tr.spark-row-highlight {
+        background: rgba(52, 142, 56, .1) !important;
+    }
     .empty-ph {
         padding: 48px;
         text-align: center;

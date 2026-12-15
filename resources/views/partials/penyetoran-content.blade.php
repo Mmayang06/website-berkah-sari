@@ -109,7 +109,7 @@
             </thead>
             <tbody>
                 @forelse($daftarPenyetoran as $idx => $row)
-                    <tr class="row-riwayat-penyetoran" style="cursor: pointer;" title="Klik untuk melihat detail penyetoran" data-detail="{{ json_encode($row->detail_payload) }}">
+                    <tr class="row-riwayat-penyetoran" data-item-id="{{ $row->id_penyetoran }}" style="cursor: pointer;" title="Klik untuk melihat detail penyetoran" data-detail="{{ json_encode($row->detail_payload) }}">
                         <td>{{ $idx + 1 }}</td>
                         <td>{{ \Carbon\Carbon::parse($row->tanggal_setor)->format('d/m/Y') }}</td>
                         <td class="fw-bold text-dark">{{ $row->nama_pengepul }}</td>
@@ -427,7 +427,8 @@
             infoId: 'riwayatPageInfo',
             searchInputId: 'searchRiwayat',
             itemLabel: 'riwayat',
-            noMatchText: 'Riwayat penyetoran tidak ditemukan.'
+            noMatchText: 'Riwayat penyetoran tidak ditemukan.',
+            focusId: @json(session('focus_id'))
         });
     });
 </script>

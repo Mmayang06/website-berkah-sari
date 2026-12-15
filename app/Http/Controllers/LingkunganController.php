@@ -38,12 +38,13 @@ class LingkunganController extends Controller
                 ->withErrors(['nama_lingkungan' => $this->duplicateNameMessage('Lingkungan', $nama, $existing)]);
         }
 
-        DB::table('lingkungan')->insert([
+        $id = DB::table('lingkungan')->insertGetId([
             'nama_lingkungan' => $nama,
         ]);
 
         return redirect()->route('ketua.kelola-lingkungan')
-            ->with('success', "Lingkungan \"{$nama}\" berhasil ditambahkan!");
+            ->with('success', "Lingkungan \"{$nama}\" berhasil ditambahkan!")
+            ->with('focus_id', $id);
     }
 
     public function update(Request $request, $id)
@@ -75,7 +76,8 @@ class LingkunganController extends Controller
             ->update(['nama_lingkungan' => $nama]);
 
         return redirect()->route('ketua.kelola-lingkungan')
-            ->with('success', "Lingkungan berhasil diperbarui menjadi \"{$nama}\"!");
+            ->with('success', "Lingkungan berhasil diperbarui menjadi \"{$nama}\"!")
+            ->with('focus_id', (int) $id);
     }
 
     public function destroy($id)

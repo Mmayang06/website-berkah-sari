@@ -40,7 +40,7 @@
             </thead>
             <tbody>
                 @forelse($kategori as $index => $item)
-                    <tr>
+                    <tr data-item-id="{{ $item->id_kategori }}">
                         <td>{{ $index + 1 }}</td>
                         <td class="fw-bold text-dark">{{ $item->jenis }}</td>
                         <td style="font-size: .85rem; color: #525368; line-height: 1.5;">{{ $item->keterangan ?? '-' }}</td>
@@ -203,7 +203,8 @@
         infoId: 'infoTotal',
         searchInputId: 'searchKategori',
         itemLabel: 'kategori',
-        noMatchText: 'Kategori tidak ditemukan.'
+        noMatchText: 'Kategori tidak ditemukan.',
+        focusId: @json(session('focus_id'))
     });
 
     document.addEventListener('DOMContentLoaded', function () {

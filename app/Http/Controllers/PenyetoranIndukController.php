@@ -131,8 +131,9 @@ class PenyetoranIndukController extends Controller
         $namaPengepul = $pengepul ? $pengepul->nama_pengepul : 'Bank Sampah Induk';
 
         $alreadyProcessed = false;
+        $createdId = null;
 
-        DB::transaction(function () use ($request, $idPengepul, $tanggalSetor, $bulan, $tahun, $namaPengepul, &$alreadyProcessed) {
+        DB::transaction(function () use ($request, $idPengepul, $tanggalSetor, $bulan, $tahun, $namaPengepul, &$alreadyProcessed, &$createdId) {
             $items = DB::table('detail_setoran')
                 ->whereIn('id_detail', $request->id_details)
                 ->whereNull('id_penyetoran')
@@ -156,6 +157,7 @@ class PenyetoranIndukController extends Controller
                 'created_at' => now(),
                 'updated_at' => now(),
             ]);
+            $createdId = $idPenyetoran;
 
             $hargaKatalog = DB::table('harga_pengepul')
                 ->where('id_pengepul', $idPengepul)
@@ -192,6 +194,8 @@ class PenyetoranIndukController extends Controller
             return redirect()->back()->with('error', 'Setoran yang dipilih sudah disetor ke induk sebelumnya.');
         }
 
-        return redirect()->back()->with('success', "Penyetoran ke {$namaPengepul} berhasil disimpan! Data setoran terpilih telah diperbarui nilainya.");
+        return redirect()->back()
+            ->with('success', "Penyetoran ke {$namaPengepul} berhasil disimpan! Data setoran terpilih telah diperbarui nilainya.")
+            ->with('focus_id', $createdId);
     }
 }

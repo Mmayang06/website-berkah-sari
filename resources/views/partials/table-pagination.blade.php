@@ -168,6 +168,25 @@ window.initSparkPagination = function (opts) {
         });
     }
 
+    var focusId = (opts.focusId !== undefined && opts.focusId !== null && opts.focusId !== '')
+        ? String(opts.focusId)
+        : null;
+    if (focusId) {
+        var initialRows = getDataRows();
+        for (var fIdx = 0; fIdx < initialRows.length; fIdx++) {
+            if (initialRows[fIdx].getAttribute('data-item-id') === focusId) {
+                currentPage = Math.floor(fIdx / perPage) + 1;
+                (function (targetRow) {
+                    targetRow.classList.add('spark-row-highlight');
+                    setTimeout(function () {
+                        targetRow.classList.remove('spark-row-highlight');
+                    }, 3500);
+                })(initialRows[fIdx]);
+                break;
+            }
+        }
+    }
+
     render();
 
     return {

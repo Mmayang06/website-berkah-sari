@@ -120,33 +120,31 @@ class PengepulController extends Controller
         $katalog = collect();
         $kategori_tersedia = collect();
         if ($pengepul) {
-            $katalog = DB::table('harga_pengepul')
-                ->join('kategori_sampah', 'harga_pengepul.id_kategori', '=', 'kategori_sampah.id_kategori')
-                ->where('harga_pengepul.id_pengepul', $pengepul->id_pengepul)
+            $katalog = DB::table('kategori_sampah')
+                ->leftJoin('harga_pengepul', function ($join) use ($pengepul) {
+                    $join->on('kategori_sampah.id_kategori', '=', 'harga_pengepul.id_kategori')
+                        ->where('harga_pengepul.id_pengepul', '=', $pengepul->id_pengepul);
+                })
                 ->select(
                     'harga_pengepul.id_harga',
-                    'harga_pengepul.id_kategori',
+                    'kategori_sampah.id_kategori',
                     'harga_pengepul.harga_jual',
                     'harga_pengepul.periode',
+                    'kategori_sampah.kelompok',
                     'kategori_sampah.jenis',
                     'kategori_sampah.satuan',
                     'kategori_sampah.jenis as nama_kategori',
                     'kategori_sampah.jenis as jenis_sampah'
                 )
+                ->orderBy('kategori_sampah.kelompok', 'asc')
                 ->orderBy('kategori_sampah.jenis', 'asc')
                 ->get();
 
-            $sudahAdaIds = $katalog->pluck('id_kategori')->all();
-            $kategori_tersedia = DB::table('kategori_sampah')
-                ->when(!empty($sudahAdaIds), function ($q) use ($sudahAdaIds) {
-                    $q->whereNotIn('id_kategori', $sudahAdaIds);
-                })
-                ->orderBy('kelompok', 'asc')
-                ->orderBy('jenis', 'asc')
-                ->get();
+            $kategori_tersedia = $katalog->whereNull('id_harga')->values();
         }
 
-        $defaultPeriode = $katalog->first()->periode ?? Carbon::now()->locale('id')->isoFormat('MMMM YYYY');
+        $defaultPeriode = optional($katalog->firstWhere('periode', '!=', null))->periode
+            ?? Carbon::now()->locale('id')->isoFormat('MMMM YYYY');
 
         $role = $this->getRole();
         return view("{$role}.katalog", compact('pengepul', 'katalog', 'daftar_pengepul', 'kategori_tersedia', 'defaultPeriode'));
@@ -177,25 +175,35 @@ class PengepulController extends Controller
             'periode' => $request->periode,
         ]);
 
-        return back()->with('success', 'Harga jual sampah berhasil ditambahkan ke katalog!');
+        return back()
+            ->with('success', 'Harga jual sampah berhasil ditambahkan ke katalog!')
+            ->with('focus_id', (int) $request->id_kategori);
     }
 
     public function updateHarga(Request $request)
     {
         $request->validate([
-            'id_harga' => 'required|integer',
+            'id_harga' => 'nullable|integer',
+            'id_pengepul' => 'required|integer|exists:pengepul,id_pengepul',
+            'id_kategori' => 'required|integer|exists:kategori_sampah,id_kategori',
             'harga_jual' => 'required|numeric|min:0',
             'periode' => 'required|string|max:50',
         ]);
 
-        DB::table('harga_pengepul')
-            ->where('id_harga', $request->id_harga)
-            ->update([
+        DB::table('harga_pengepul')->updateOrInsert(
+            [
+                'id_pengepul' => (int) $request->id_pengepul,
+                'id_kategori' => (int) $request->id_kategori,
+            ],
+            [
                 'harga_jual' => $request->harga_jual,
                 'periode' => $request->periode,
-            ]);
+            ]
+        );
 
-        return back()->with('success', 'Harga jual dan periode berhasil diperbarui!');
+        return back()
+            ->with('success', 'Harga jual dan periode berhasil disimpan!')
+            ->with('focus_id', (int) $request->id_kategori);
     }
 
     public function destroyHarga($id)

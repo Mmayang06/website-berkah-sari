@@ -15,57 +15,110 @@ class LaporanController extends Controller
         return request()->is('ketua*') ? 'ketua' : 'pengurus';
     }
 
+    private function clampMonth($val, int $fallback): int
+    {
+        $m = (int) $val;
+        return ($m >= 1 && $m <= 12) ? $m : $fallback;
+    }
+
+    private function clampYear($val, int $fallback): int
+    {
+        $y = (int) $val;
+        return ($y >= 2000 && $y <= 2100) ? $y : $fallback;
+    }
+
+    private function applyPeriodFilter($query, string $dateColumn, array $params): void
+    {
+        if ($params['tipe'] !== 'triwulan') {
+            $query->whereYear($dateColumn, $params['tahun'])
+                ->whereMonth($dateColumn, $params['bulan']);
+            return;
+        }
+
+        $slots = $params['periodSlots'];
+        $query->where(function ($q) use ($dateColumn, $slots) {
+            foreach ($slots as $slot) {
+                $q->orWhere(function ($sub) use ($dateColumn, $slot) {
+                    $sub->whereYear($dateColumn, $slot['tahun'])
+                        ->whereMonth($dateColumn, $slot['bulan']);
+                });
+            }
+        });
+    }
+
     private function getFilterParams(Request $request)
     {
         $tipe = $request->get('tipe', 'bulan');
-        $tahun = (int) $request->get('tahun', date('Y'));
-        $bulan = (int) $request->get('bulan', date('n'));
-        $triwulan = (int) $request->get('triwulan', ceil(date('n') / 3));
-        $lingkungan = trim($request->get('lingkungan', ''));
+        $tahun = $this->clampYear($request->get('tahun', date('Y')), (int) date('Y'));
+        $bulan = $this->clampMonth($request->get('bulan', date('n')), (int) date('n'));
+        $triwulan = max(1, min(4, (int) $request->get('triwulan', ceil($bulan / 3))));
+        $lingkungan = trim((string) $request->get('lingkungan', ''));
+
+        $defM1 = ($triwulan - 1) * 3 + 1;
+        $defM2 = $defM1 + 1;
+        $defM3 = $defM1 + 2;
+
+        $m1 = $this->clampMonth($request->get('m1', $defM1), $defM1);
+        $m2 = $this->clampMonth($request->get('m2', $defM2), $defM2);
+        $m3 = $this->clampMonth($request->get('m3', $defM3), $defM3);
+
+        $y1 = $this->clampYear($request->get('y1', $tahun), $tahun);
+        $y2 = $this->clampYear($request->get('y2', $tahun), $tahun);
+        $y3 = $this->clampYear($request->get('y3', $tahun), $tahun);
+
+        $periodSlots = [
+            ['bulan' => $m1, 'tahun' => $y1],
+            ['bulan' => $m2, 'tahun' => $y2],
+            ['bulan' => $m3, 'tahun' => $y3],
+        ];
 
         if ($tipe === 'triwulan') {
-            $m1 = ($triwulan - 1) * 3 + 1;
-            $m2 = $m1 + 1;
-            $m3 = $m1 + 2;
             $months = [$m1, $m2, $m3];
-            $namaBulan = [
-                Carbon::create()->month($m1)->locale('id')->isoFormat('MMMM'),
-                Carbon::create()->month($m2)->locale('id')->isoFormat('MMMM'),
-                Carbon::create()->month($m3)->locale('id')->isoFormat('MMMM'),
-            ];
-            $labelPeriode = "Triwulan {$triwulan} ({$namaBulan[0]} - {$namaBulan[2]}) {$tahun}";
+            $crossYear = count(array_unique([$y1, $y2, $y3])) > 1;
+            $namaBulan = array_map(function ($slot) use ($crossYear) {
+                $dt = Carbon::create($slot['tahun'], $slot['bulan'], 1)->locale('id');
+                return $crossYear ? $dt->isoFormat('MMMM YYYY') : $dt->isoFormat('MMMM');
+            }, $periodSlots);
+
+            if ($crossYear) {
+                $shortLabels = array_map(
+                    fn ($slot) => Carbon::create($slot['tahun'], $slot['bulan'], 1)->locale('id')->isoFormat('MMM YYYY'),
+                    $periodSlots
+                );
+                $labelPeriode = implode(', ', $shortLabels);
+            } else {
+                $labelPeriode = implode(', ', $namaBulan) . " {$y1}";
+            }
         } else {
             $tipe = 'bulan';
             $months = [$bulan];
             $namaBulan = [Carbon::create()->month($bulan)->locale('id')->isoFormat('MMMM')];
             $labelPeriode = "Bulan {$namaBulan[0]} {$tahun}";
-            $m1 = $bulan;
-            $m2 = $bulan;
-            $m3 = $bulan;
         }
 
-        return compact('tipe', 'tahun', 'bulan', 'triwulan', 'lingkungan', 'months', 'namaBulan', 'labelPeriode', 'm1', 'm2', 'm3');
+        return compact(
+            'tipe', 'tahun', 'bulan', 'triwulan', 'lingkungan',
+            'months', 'namaBulan', 'labelPeriode',
+            'm1', 'm2', 'm3', 'y1', 'y2', 'y3', 'periodSlots'
+        );
     }
 
     private function getLaporanSetoranData($kelompok, $params)
     {
         $tipe = $params['tipe'];
-        $tahun = $params['tahun'];
         $lingkungan = $params['lingkungan'];
 
         if ($tipe === 'triwulan') {
-            $m1 = $params['m1'];
-            $m2 = $params['m2'];
-            $m3 = $params['m3'];
+            [$s1, $s2, $s3] = $params['periodSlots'];
 
             $query = DB::table('setoran_sampah as s')
                 ->join('donatur as d', 's.id_donatur', '=', 'd.id_donatur')
                 ->leftJoin('lingkungan as l', 'd.id_lingkungan', '=', 'l.id_lingkungan')
                 ->join('detail_setoran as ds', 's.id_setoran', '=', 'ds.id_setoran')
                 ->join('kategori_sampah as k', 'ds.id_kategori', '=', 'k.id_kategori')
-                ->where('k.kelompok', $kelompok)
-                ->whereYear('s.tanggal', $tahun)
-                ->whereBetween(DB::raw('MONTH(s.tanggal)'), [$m1, $m3]);
+                ->where('k.kelompok', $kelompok);
+
+            $this->applyPeriodFilter($query, 's.tanggal', $params);
 
             if (!empty($lingkungan)) {
                 $query->where('l.nama_lingkungan', $lingkungan);
@@ -75,12 +128,12 @@ class LaporanController extends Controller
                 'd.id_donatur',
                 'd.nama_donatur',
                 DB::raw('COALESCE(l.nama_lingkungan, "-") as nama_lingkungan'),
-                DB::raw("SUM(CASE WHEN MONTH(s.tanggal) = {$m1} THEN ds.harga_total ELSE 0 END) as bulan_1"),
-                DB::raw("SUM(CASE WHEN MONTH(s.tanggal) = {$m2} THEN ds.harga_total ELSE 0 END) as bulan_2"),
-                DB::raw("SUM(CASE WHEN MONTH(s.tanggal) = {$m3} THEN ds.harga_total ELSE 0 END) as bulan_3"),
-                DB::raw("SUM(CASE WHEN MONTH(s.tanggal) = {$m1} THEN ds.total ELSE 0 END) as vol_1"),
-                DB::raw("SUM(CASE WHEN MONTH(s.tanggal) = {$m2} THEN ds.total ELSE 0 END) as vol_2"),
-                DB::raw("SUM(CASE WHEN MONTH(s.tanggal) = {$m3} THEN ds.total ELSE 0 END) as vol_3"),
+                DB::raw("SUM(CASE WHEN YEAR(s.tanggal) = {$s1['tahun']} AND MONTH(s.tanggal) = {$s1['bulan']} THEN ds.harga_total ELSE 0 END) as bulan_1"),
+                DB::raw("SUM(CASE WHEN YEAR(s.tanggal) = {$s2['tahun']} AND MONTH(s.tanggal) = {$s2['bulan']} THEN ds.harga_total ELSE 0 END) as bulan_2"),
+                DB::raw("SUM(CASE WHEN YEAR(s.tanggal) = {$s3['tahun']} AND MONTH(s.tanggal) = {$s3['bulan']} THEN ds.harga_total ELSE 0 END) as bulan_3"),
+                DB::raw("SUM(CASE WHEN YEAR(s.tanggal) = {$s1['tahun']} AND MONTH(s.tanggal) = {$s1['bulan']} THEN ds.total ELSE 0 END) as vol_1"),
+                DB::raw("SUM(CASE WHEN YEAR(s.tanggal) = {$s2['tahun']} AND MONTH(s.tanggal) = {$s2['bulan']} THEN ds.total ELSE 0 END) as vol_2"),
+                DB::raw("SUM(CASE WHEN YEAR(s.tanggal) = {$s3['tahun']} AND MONTH(s.tanggal) = {$s3['bulan']} THEN ds.total ELSE 0 END) as vol_3"),
                 DB::raw('SUM(ds.harga_total) as total_nilai'),
                 DB::raw('SUM(ds.total) as total_berat'),
                 DB::raw('ROUND(fn_potongan_operasional(SUM(ds.harga_total)), 0) as potongan_ops')
@@ -101,8 +154,6 @@ class LaporanController extends Controller
 
             return compact('items', 'totalBerat', 'totalNilai', 'potonganOperasional', 'totalDanaBersih', 'totalDonatur');
         } else {
-            $bulan = $params['bulan'];
-
             $query = DB::table('setoran_sampah as s')
                 ->join('donatur as d', 's.id_donatur', '=', 'd.id_donatur')
                 ->leftJoin('lingkungan as l', 'd.id_lingkungan', '=', 'l.id_lingkungan')
@@ -110,9 +161,9 @@ class LaporanController extends Controller
                 ->join('kategori_sampah as k', 'ds.id_kategori', '=', 'k.id_kategori')
                 ->leftJoin('penyetoran_induk as pi', 'ds.id_penyetoran', '=', 'pi.id_penyetoran')
                 ->leftJoin('pengepul as p', 'pi.id_pengepul', '=', 'p.id_pengepul')
-                ->where('k.kelompok', $kelompok)
-                ->whereYear('s.tanggal', $tahun)
-                ->whereMonth('s.tanggal', $bulan);
+                ->where('k.kelompok', $kelompok);
+
+            $this->applyPeriodFilter($query, 's.tanggal', $params);
 
             if (!empty($lingkungan)) {
                 $query->where('l.nama_lingkungan', $lingkungan);
@@ -153,27 +204,23 @@ class LaporanController extends Controller
     private function getLaporanOperasionalData($params)
     {
         $tipe = $params['tipe'];
-        $tahun = $params['tahun'];
 
         $penjualanQuery = DB::table('detail_setoran as ds')
-            ->join('setoran_sampah as s', 'ds.id_setoran', '=', 's.id_setoran')
-            ->whereYear('s.tanggal', $tahun);
+            ->join('setoran_sampah as s', 'ds.id_setoran', '=', 's.id_setoran');
+        $this->applyPeriodFilter($penjualanQuery, 's.tanggal', $params);
+
+        $opsQuery = DB::table('biaya_operasional');
+        $this->applyPeriodFilter($opsQuery, 'tanggal_keluar', $params);
 
         if ($tipe === 'triwulan') {
-            $m1 = $params['m1'];
-            $m2 = $params['m2'];
-            $m3 = $params['m3'];
+            [$s1, $s2, $s3] = $params['periodSlots'];
 
-            $penjualanQuery->whereBetween(DB::raw('MONTH(s.tanggal)'), [$m1, $m3]);
-
-            $items = DB::table('biaya_operasional')
-                ->whereYear('tanggal_keluar', $tahun)
-                ->whereBetween(DB::raw('MONTH(tanggal_keluar)'), [$m1, $m3])
+            $items = $opsQuery
                 ->select(
                     'keterangan',
-                    DB::raw("SUM(CASE WHEN MONTH(tanggal_keluar) = {$m1} THEN biaya_keluar ELSE 0 END) as bulan_1"),
-                    DB::raw("SUM(CASE WHEN MONTH(tanggal_keluar) = {$m2} THEN biaya_keluar ELSE 0 END) as bulan_2"),
-                    DB::raw("SUM(CASE WHEN MONTH(tanggal_keluar) = {$m3} THEN biaya_keluar ELSE 0 END) as bulan_3"),
+                    DB::raw("SUM(CASE WHEN YEAR(tanggal_keluar) = {$s1['tahun']} AND MONTH(tanggal_keluar) = {$s1['bulan']} THEN biaya_keluar ELSE 0 END) as bulan_1"),
+                    DB::raw("SUM(CASE WHEN YEAR(tanggal_keluar) = {$s2['tahun']} AND MONTH(tanggal_keluar) = {$s2['bulan']} THEN biaya_keluar ELSE 0 END) as bulan_2"),
+                    DB::raw("SUM(CASE WHEN YEAR(tanggal_keluar) = {$s3['tahun']} AND MONTH(tanggal_keluar) = {$s3['bulan']} THEN biaya_keluar ELSE 0 END) as bulan_3"),
                     DB::raw('SUM(biaya_keluar) as total_biaya'),
                     DB::raw('COUNT(*) as total_transaksi')
                 )
@@ -184,13 +231,7 @@ class LaporanController extends Controller
             $totalBiaya = $items->sum('total_biaya');
             $totalTransaksi = $items->sum('total_transaksi');
         } else {
-            $bulan = $params['bulan'];
-
-            $penjualanQuery->whereMonth('s.tanggal', $bulan);
-
-            $items = DB::table('biaya_operasional')
-                ->whereYear('tanggal_keluar', $tahun)
-                ->whereMonth('tanggal_keluar', $bulan)
+            $items = $opsQuery
                 ->select('id_biaya', 'tanggal_keluar', 'biaya_keluar', 'keterangan')
                 ->orderBy('tanggal_keluar', 'desc')
                 ->orderBy('id_biaya', 'desc')
@@ -252,19 +293,22 @@ class LaporanController extends Controller
             'keterangan' => 'required|string',
         ]);
 
-        DB::table('biaya_operasional')->insert([
+        $id = DB::table('biaya_operasional')->insertGetId([
             'id_user' => auth()->id() ?? 1,
             'tanggal_keluar' => $request->tanggal_keluar,
             'biaya_keluar' => $request->biaya_keluar,
             'keterangan' => $request->keterangan,
         ]);
 
-        return back()->with('success', 'Pengeluaran berhasil ditambahkan');
+        return back()
+            ->with('success', 'Pengeluaran berhasil ditambahkan')
+            ->with('focus_id', $id);
     }
 
     private function downloadXlsx(string $baseName, string $labelPeriode, array $rows, array $colWidths, string $sheetName)
     {
-        $filename = $baseName . '_' . str_replace([' ', '/', '(', ')', '-'], '_', $labelPeriode) . '.xlsx';
+        $cleanLabel = preg_replace('/_+/', '_', str_replace([' ', '/', '(', ')', '-', ','], '_', $labelPeriode));
+        $filename = $baseName . '_' . trim((string) $cleanLabel, '_') . '.xlsx';
         $binary = Xlsx::build($rows, $colWidths, $sheetName);
 
         return response()->streamDownload(function () use ($binary) {

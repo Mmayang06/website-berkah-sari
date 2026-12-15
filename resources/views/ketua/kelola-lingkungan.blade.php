@@ -44,7 +44,7 @@
             </thead>
             <tbody>
                 @forelse($lingkunganList as $i => $row)
-                    <tr class="lingkungan-row" data-name="{{ strtolower($row->nama_lingkungan) }}">
+                    <tr class="lingkungan-row" data-item-id="{{ $row->id_lingkungan }}" data-name="{{ strtolower($row->nama_lingkungan) }}">
                         <td class="row-num">{{ $i + 1 }}</td>
                         <td class="fw-bold" style="color: var(--dark);">{{ $row->nama_lingkungan }}</td>
                         <td><span class="badge-table success">Aktif</span></td>
@@ -202,97 +202,15 @@
         modal.show();
     }
 
-    (function () {
-        var perPage = 10;
-        var currentPage = 1;
-        var allRows = Array.prototype.slice.call(document.querySelectorAll('#tblLingkungan tbody tr.lingkungan-row'));
-        var searchInput = document.getElementById('searchLingkungan');
-        var paginationEl = document.getElementById('lingkunganPagination');
-        var infoEl = document.getElementById('lingkunganPageInfo');
-        var noMatchRow = document.getElementById('rowNoSearchMatch');
-
-        function renderTable() {
-            var q = (searchInput ? searchInput.value : '').trim().toLowerCase();
-            var filtered = allRows.filter(function (row) {
-                return q === '' || (row.dataset.name || '').indexOf(q) !== -1;
-            });
-
-            var total = filtered.length;
-            var totalPages = Math.max(1, Math.ceil(total / perPage));
-            if (currentPage > totalPages) currentPage = totalPages;
-
-            var start = (currentPage - 1) * perPage;
-            var end = start + perPage;
-
-            allRows.forEach(function (row) {
-                row.style.display = 'none';
-            });
-
-            filtered.slice(start, end).forEach(function (row, idx) {
-                row.style.display = '';
-                var numCell = row.querySelector('.row-num');
-                if (numCell) numCell.textContent = start + idx + 1;
-            });
-
-            if (noMatchRow) {
-                noMatchRow.style.display = (allRows.length > 0 && total === 0) ? '' : 'none';
-            }
-
-            if (infoEl) {
-                if (total === 0) {
-                    infoEl.textContent = 'Menampilkan 0 data lingkungan';
-                } else {
-                    infoEl.textContent = 'Menampilkan ' + (start + 1) + ' - ' + Math.min(end, total) + ' dari ' + total + ' lingkungan';
-                }
-            }
-
-            if (paginationEl) {
-                paginationEl.innerHTML = '';
-                if (totalPages > 1) {
-                    var prevLi = document.createElement('li');
-                    prevLi.className = 'page-item' + (currentPage === 1 ? ' disabled' : '');
-                    prevLi.innerHTML = '<a class="page-link border-0" href="#"><i class="bi bi-chevron-left"></i></a>';
-                    prevLi.addEventListener('click', function (e) {
-                        e.preventDefault();
-                        if (currentPage > 1) { currentPage--; renderTable(); }
-                    });
-                    paginationEl.appendChild(prevLi);
-
-                    for (var p = 1; p <= totalPages; p++) {
-                        (function (pageNum) {
-                            var li = document.createElement('li');
-                            li.className = 'page-item' + (pageNum === currentPage ? ' active' : '');
-                            li.innerHTML = '<a class="page-link border-0" href="#">' + pageNum + '</a>';
-                            li.addEventListener('click', function (e) {
-                                e.preventDefault();
-                                currentPage = pageNum;
-                                renderTable();
-                            });
-                            paginationEl.appendChild(li);
-                        })(p);
-                    }
-
-                    var nextLi = document.createElement('li');
-                    nextLi.className = 'page-item' + (currentPage === totalPages ? ' disabled' : '');
-                    nextLi.innerHTML = '<a class="page-link border-0" href="#"><i class="bi bi-chevron-right"></i></a>';
-                    nextLi.addEventListener('click', function (e) {
-                        e.preventDefault();
-                        if (currentPage < totalPages) { currentPage++; renderTable(); }
-                    });
-                    paginationEl.appendChild(nextLi);
-                }
-            }
-        }
-
-        if (searchInput) {
-            searchInput.addEventListener('keyup', function () {
-                currentPage = 1;
-                renderTable();
-            });
-        }
-
-        renderTable();
-    })();
+    initSparkPagination({
+        tableId: 'tblLingkungan',
+        paginationId: 'lingkunganPagination',
+        infoId: 'lingkunganPageInfo',
+        searchInputId: 'searchLingkungan',
+        itemLabel: 'lingkungan',
+        noMatchText: 'Lingkungan tidak ditemukan.',
+        focusId: @json(session('focus_id'))
+    });
 
     document.querySelectorAll('.btn-edit-lingkungan').forEach(function (btn) {
         btn.addEventListener('click', function () {

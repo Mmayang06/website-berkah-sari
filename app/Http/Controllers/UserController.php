@@ -55,7 +55,7 @@ class UserController extends Controller
             ]);
         }
 
-        User::create([
+        $user = User::create([
             'name'     => $request->username,
             'username' => $request->username,
             'role'     => $request->role,
@@ -63,7 +63,12 @@ class UserController extends Controller
             'password' => $request->password,
         ]);
 
-        return back()->with('sukses', 'User berhasil ditambahkan.');
+        $totalUsers = User::whereNotIn('role', ['ketua', 'admin'])->count();
+        $lastPage = max(1, (int) ceil($totalUsers / 10));
+
+        return redirect()->route('ketua.kelola-user', ['page' => $lastPage])
+            ->with('sukses', 'User berhasil ditambahkan.')
+            ->with('focus_id', $user->id);
     }
 
     public function update(Request $request, User $user)
@@ -93,7 +98,9 @@ class UserController extends Controller
 
         $user->update($data);
 
-        return back()->with('sukses', 'Data user berhasil diperbarui.');
+        return back()
+            ->with('sukses', 'Data user berhasil diperbarui.')
+            ->with('focus_id', $user->id);
     }
 
     public function destroy(User $user)

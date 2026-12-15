@@ -64,7 +64,7 @@ class KategoriSampahController extends Controller
                 ->withErrors(['jenis' => $this->duplicateNameMessage("Jenis sampah ({$request->kelompok})", $request->jenis, $existing)]);
         }
 
-        DB::table('kategori_sampah')->insert([
+        $id = DB::table('kategori_sampah')->insertGetId([
             'kelompok' => $request->kelompok,
             'jenis' => $request->jenis,
             'satuan' => $request->satuan,
@@ -74,7 +74,8 @@ class KategoriSampahController extends Controller
         $role = $this->getRole();
 
         return redirect()->route("{$role}.daftar-kategori", $this->redirectJenis($request->kelompok))
-            ->with('success', 'Jenis sampah berhasil ditambahkan');
+            ->with('success', 'Jenis sampah berhasil ditambahkan')
+            ->with('focus_id', $id);
     }
 
     public function update(Request $request, $id)
@@ -121,7 +122,8 @@ class KategoriSampahController extends Controller
             ]);
 
         return redirect()->route("{$role}.daftar-kategori", $redirectJenis)
-            ->with('success', "Jenis sampah \"{$request->edit_jenis}\" berhasil diperbarui!");
+            ->with('success', "Jenis sampah \"{$request->edit_jenis}\" berhasil diperbarui!")
+            ->with('focus_id', (int) $id);
     }
 
     public function destroy($id)
