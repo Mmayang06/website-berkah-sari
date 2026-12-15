@@ -59,7 +59,7 @@
 
             <div class="metric-card">
                 <div class="metric-top">
-                    <span class="metric-label">Total Uang</span>
+                    <span class="metric-label">Total Uang Nasabah</span>
                 </div>
                 <div class="metric-value" style="font-size:1.45rem;">
                     Rp&nbsp;{{ number_format($bersih, 0, ',', '.') }}
@@ -79,7 +79,7 @@
                 </div>
                 <div class="metric-change up">
                     <i class="fas fa-cogs" style="font-size:.65rem"></i>
-                    Sisa dana 10% ops
+                    Sisa dana {{ ($persenPeriode['ops'] ?? '10%') }} ops
                 </div>
             </div>
         </div>
@@ -88,7 +88,6 @@
     @include('partials.dashboard-setoran-terbaru', [
         'setoran_terbaru' => $setoran_terbaru,
         'bulan' => $bulan,
-        'penyetoranRoute' => route('pengurus.penyetoran'),
     ])
 
 </div>

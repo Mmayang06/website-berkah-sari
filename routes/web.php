@@ -58,6 +58,7 @@ Route::prefix('ketua')->name('ketua.')->middleware(['auth', 'role:admin,ketua'])
 
     Route::get('/penyetoran', [PenyetoranIndukController::class, 'index'])->name('penyetoran');
     Route::post('/penyetoran', [PenyetoranIndukController::class, 'store'])->name('penyetoran.store');
+    Route::get('/penyetoran/export-bsi', [PenyetoranIndukController::class, 'exportBsi'])->name('penyetoran.export-bsi');
 
     Route::get('/tabungan-lingkungan', [TabunganLingkunganController::class, 'index'])->name('tabungan-lingkungan');
     Route::post('/tabungan-lingkungan/update-status', [TabunganLingkunganController::class, 'updateStatus'])->name('tabungan-lingkungan.update-status');
@@ -70,6 +71,7 @@ Route::prefix('ketua')->name('ketua.')->middleware(['auth', 'role:admin,ketua'])
     Route::get('/laporan-operasional', [LaporanController::class, 'operasional'])->name('laporan-operasional');
     Route::get('/laporan-operasional/export', [LaporanController::class, 'exportOperasional'])->name('laporan-operasional.export');
     Route::post('/laporan-operasional', [LaporanController::class, 'storeOperasional'])->name('laporan-operasional.store');
+    Route::post('/pengaturan-operasional', [LaporanController::class, 'updatePersenOperasional'])->name('pengaturan-operasional.update');
     Route::get('/laporan-arus-kas', [LaporanController::class, 'rekonsiliasi'])->name('laporan-arus-kas');
     Route::get('/laporan-arus-kas/export', [LaporanController::class, 'exportRekonsiliasi'])->name('laporan-arus-kas.export');
     Route::get('/laporan-rekonsiliasi', [LaporanController::class, 'rekonsiliasi'])->name('laporan-rekonsiliasi');
@@ -125,6 +127,7 @@ Route::prefix('pengurus')->name('pengurus.')->middleware(['auth', 'role:pengurus
 
     Route::get('/penyetoran', [PenyetoranIndukController::class, 'index'])->name('penyetoran');
     Route::post('/penyetoran', [PenyetoranIndukController::class, 'store'])->name('penyetoran.store');
+    Route::get('/penyetoran/export-bsi', [PenyetoranIndukController::class, 'exportBsi'])->name('penyetoran.export-bsi');
 
     // Laporan
     Route::get('/laporan-bank-sampah', [LaporanController::class, 'bankSampah'])->name('laporan-bank-sampah');
@@ -134,4 +137,5 @@ Route::prefix('pengurus')->name('pengurus.')->middleware(['auth', 'role:pengurus
     Route::get('/laporan-operasional', [LaporanController::class, 'operasional'])->name('laporan-operasional');
     Route::get('/laporan-operasional/export', [LaporanController::class, 'exportOperasional'])->name('laporan-operasional.export');
     Route::post('/laporan-operasional', [LaporanController::class, 'storeOperasional'])->name('laporan-operasional.store');
+    Route::post('/pengaturan-operasional', [LaporanController::class, 'updatePersenOperasional'])->name('pengaturan-operasional.update');
 });

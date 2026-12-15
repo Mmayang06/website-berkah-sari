@@ -11,7 +11,7 @@
         Input Minyak Jelantah
     </h4>
     <p style="color:#6C7E75; font-size:.85rem; margin:0;">
-        Input setoran minyak jelantah donatur hari ini ({{ \Carbon\Carbon::now()->locale('id')->isoFormat('dddd, D MMMM YYYY') }}).
+        Input setoran minyak jelantah nasabah hari ini ({{ \Carbon\Carbon::now()->locale('id')->isoFormat('dddd, D MMMM YYYY') }}).
     </p>
 </div>
 
@@ -47,11 +47,13 @@
                 </div>
 
                 <div class="mb-3">
-                    <label for="select-lingkungan" class="form-label-custom">Lingkungan</label>
+                    <label for="select-lingkungan" class="form-label-custom">Nasabah</label>
                     <select class="form-select-custom" id="select-lingkungan" name="id_lingkungan" required autofocus>
-                        <option value="">Pilih Lingkungan</option>
+                        <option value="">Pilih Nasabah</option>
                         @foreach($daftarLingkungan as $l)
-                            <option value="{{ $l->id_lingkungan }}">{{ $l->nama_lingkungan }}</option>
+                            <option value="{{ $l->id_lingkungan }}">
+                                {{ $l->nama_lingkungan }} ({{ ($l->tipe ?? 'lingkungan') === 'individu' ? 'Individual' : 'Lingkungan' }})
+                            </option>
                         @endforeach
                     </select>
                 </div>
@@ -79,7 +81,7 @@
                     <thead>
                         <tr>
                             <th style="width: 40px;">No</th>
-                            <th>Lingkungan</th>
+                            <th>Nasabah</th>
                             <th style="text-align: right;">Volume</th>
                         </tr>
                     </thead>
@@ -120,7 +122,7 @@
 @push('scripts')
 @include('partials.searchable-select')
 <script>
-    initSearchableSelect(document.getElementById('select-lingkungan'), 'Cari lingkungan...', 'Lingkungan tidak ditemukan.');
+    initSearchableSelect(document.getElementById('select-lingkungan'), 'Cari nasabah...', 'Nasabah tidak ditemukan.');
 
     var setoranPager = initSparkPagination({
         tableId: 'tblSetoranHariIni',

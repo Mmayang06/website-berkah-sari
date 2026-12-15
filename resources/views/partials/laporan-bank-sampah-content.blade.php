@@ -24,9 +24,9 @@
     </div>
     <div class="col-md-4">
         <div class="summary-card">
-            <div class="summary-label">Dana Bersih Lingkungan (90%)</div>
+            <div class="summary-label">Dana Bersih Nasabah ({{ $persenPeriode['bersih'] }})</div>
             <div class="summary-value text-success">Rp {{ number_format($totalDanaBersih, 0, ',', '.') }}</div>
-            <div class="summary-unit">Potongan 10% Operasional: Rp {{ number_format($potonganOperasional, 0, ',', '.') }}</div>
+            <div class="summary-unit">Potongan {{ $persenPeriode['ops'] }} Operasional: Rp {{ number_format($potonganOperasional, 0, ',', '.') }}</div>
         </div>
     </div>
 </div>
@@ -57,24 +57,24 @@
                     <tr>
                         <th style="width: 40px;">No</th>
                         <th>Nama Donatur</th>
-                        <th>Lingkungan</th>
+                        <th>Nasabah</th>
                         <th>{{ $namaBulan[0] }} (Rp)</th>
                         <th>{{ $namaBulan[1] }} (Rp)</th>
                         <th>{{ $namaBulan[2] }} (Rp)</th>
                         <th>Jumlah Total</th>
-                        <th class="text-center">Dana Bersih Lingkungan (90%)</th>
+                        <th class="text-center">Dana Bersih Nasabah ({{ $persenPeriode['bersih'] }})</th>
                     </tr>
                 @else
                     <tr>
                         <th style="width: 40px;">No</th>
                         <th>Tanggal</th>
                         <th>Nama Donatur</th>
-                        <th>Lingkungan</th>
+                        <th>Nasabah</th>
                         <th>Jenis Sampah</th>
                         <th>Berat (kg)</th>
                         <th>Bank Sampah Induk</th>
                         <th class="text-nowrap">Total Nilai</th>
-                        <th class="text-center">Dana Bersih Lingkungan (90%)</th>
+                        <th class="text-center">Dana Bersih Nasabah ({{ $persenPeriode['bersih'] }})</th>
                     </tr>
                 @endif
             </thead>

@@ -11,7 +11,7 @@
         Input Bank Sampah
     </h4>
     <p style="color:#6C7E75; font-size:.85rem; margin:0;">
-        Input setoran bank sampah donatur hari ini ({{ \Carbon\Carbon::now()->locale('id')->isoFormat('dddd, D MMMM YYYY') }}).
+        Input setoran bank sampah nasabah hari ini ({{ \Carbon\Carbon::now()->locale('id')->isoFormat('dddd, D MMMM YYYY') }}).
     </p>
 </div>
 
@@ -45,11 +45,13 @@
                 </div>
 
                 <div class="mb-3">
-                    <label for="select-lingkungan" class="form-label-custom">Lingkungan</label>
+                    <label for="select-lingkungan" class="form-label-custom">Nasabah</label>
                     <select class="form-select-custom" id="select-lingkungan" name="id_lingkungan" required autofocus>
-                        <option value="">Pilih Lingkungan</option>
+                        <option value="">Pilih Nasabah</option>
                         @foreach($daftarLingkungan as $l)
-                            <option value="{{ $l->id_lingkungan }}">{{ $l->nama_lingkungan }}</option>
+                            <option value="{{ $l->id_lingkungan }}">
+                                {{ $l->nama_lingkungan }} ({{ ($l->tipe ?? 'lingkungan') === 'individu' ? 'Individual' : 'Lingkungan' }})
+                            </option>
                         @endforeach
                     </select>
                 </div>
@@ -89,7 +91,7 @@
                     <thead>
                         <tr>
                             <th style="width: 40px;">No</th>
-                            <th>Lingkungan</th>
+                            <th>Nasabah</th>
                             <th>Jenis Sampah</th>
                             <th style="text-align: right;">Berat</th>
                         </tr>
@@ -132,7 +134,7 @@
 @push('scripts')
 @include('partials.searchable-select')
 <script>
-    initSearchableSelect(document.getElementById('select-lingkungan'), 'Cari lingkungan...', 'Lingkungan tidak ditemukan.');
+    initSearchableSelect(document.getElementById('select-lingkungan'), 'Cari nasabah...', 'Nasabah tidak ditemukan.');
     initSearchableSelect(document.getElementById('select-kategori'), 'Cari jenis sampah...', 'Jenis sampah tidak ditemukan.');
 
     $('#select-kategori').on('change', function() {

@@ -1,16 +1,16 @@
 @extends('layouts.ketua')
 
-@section('title', 'Tabungan Lingkungan - Silih Asih')
-@section('page-title', 'Tabungan Lingkungan')
+@section('title', 'Tabungan Nasabah - Silih Asih')
+@section('page-title', 'Tabungan Nasabah')
 
 @section('content')
 
 <div style="margin-bottom: 20px;">
     <h4 style="font-family:'Jost',sans-serif; font-weight:700; color:var(--dark); margin:0 0 4px; font-size:1.2rem;">
-        Tabungan Lingkungan
+        Tabungan Nasabah
     </h4>
     <p style="color:#6C7E75; font-size:.85rem; margin:0;">
-        Penyaluran hasil bersih bank sampah tiap lingkungan (90% setelah potongan operasional 10%).
+        Penyaluran hasil bersih bank sampah tiap nasabah ({{ $persenPeriode['bersih'] }} setelah potongan operasional {{ $persenPeriode['ops'] }}).
     </p>
 </div>
 
@@ -18,7 +18,7 @@
     <p class="filter-card-title"><i class="fas fa-filter"></i> Filter Periode</p>
     <form method="GET" action="{{ route('ketua.tabungan-lingkungan') }}" id="filterForm">
         <div class="row g-3">
-            <div class="col-sm-6">
+            <div class="col-sm-4">
                 <label class="form-label-custom" for="bulan">Bulan</label>
                 <select class="form-select-custom" name="bulan" id="bulan" onchange="this.form.submit()">
                     @foreach(range(1, 12) as $m)
@@ -28,12 +28,20 @@
                     @endforeach
                 </select>
             </div>
-            <div class="col-sm-6">
+            <div class="col-sm-4">
                 <label class="form-label-custom" for="tahun">Tahun</label>
                 <select class="form-select-custom" name="tahun" id="tahun" onchange="this.form.submit()">
                     @foreach(range(now()->year, now()->year - 3) as $y)
                         <option value="{{ $y }}" {{ $tahun == $y ? 'selected' : '' }}>{{ $y }}</option>
                     @endforeach
+                </select>
+            </div>
+            <div class="col-sm-4">
+                <label class="form-label-custom" for="tipe">Tipe Nasabah</label>
+                <select class="form-select-custom" name="tipe" id="tipe" onchange="this.form.submit()">
+                    <option value="" {{ ($tipeFilter ?? '') === '' ? 'selected' : '' }}>Semua Tipe</option>
+                    <option value="lingkungan" {{ ($tipeFilter ?? '') === 'lingkungan' ? 'selected' : '' }}>Lingkungan</option>
+                    <option value="individu" {{ ($tipeFilter ?? '') === 'individu' ? 'selected' : '' }}>Individual</option>
                 </select>
             </div>
         </div>
@@ -44,7 +52,7 @@
     <div class="table-header-control">
         <div class="table-search-box">
             <i class="bi bi-search table-search-icon"></i>
-            <input type="text" class="table-search-input" placeholder="Cari nama lingkungan..." id="searchTbl">
+            <input type="text" class="table-search-input" placeholder="Cari nama nasabah..." id="searchTbl">
         </div>
         <div class="d-flex align-items-center gap-2">
             <span class="text-muted small">
@@ -58,7 +66,8 @@
             <thead>
                 <tr>
                     <th style="width: 40px;">No</th>
-                    <th>Nama Lingkungan</th>
+                    <th>Nama Nasabah</th>
+                    <th>Tipe</th>
                     <th>Berat Sampah</th>
                     <th>Hasil Bulan Ini</th>
                     <th style="min-width: 140px;">Status Penyaluran</th>
@@ -73,12 +82,19 @@
                     <tr style="{{ $isContributor ? 'background-color: #eef8ef;' : 'color: #8f9e96;' }}">
                         <td style="{{ $isContributor ? 'box-shadow: inset 4px 0 0 #348E38; font-weight: 700; color: var(--dark);' : '' }}">{{ $i + 1 }}</td>
                         <td style="{{ $isContributor ? 'font-weight: 700; color: var(--dark);' : '' }}">{{ $row->nama_lingkungan }}</td>
+                        <td>
+                            @if(($row->tipe ?? 'lingkungan') === 'individu')
+                                <span class="badge-table info">Individual</span>
+                            @else
+                                <span class="badge-table success">Lingkungan</span>
+                            @endif
+                        </td>
                         <td style="{{ $isContributor ? 'font-weight: 600; color: var(--dark);' : '' }}">{{ number_format($row->berat, 2, ',', '.') }} kg</td>
                         <td style="{{ $isContributor ? 'font-weight: 700; color: var(--dark);' : '' }}">
                             Rp {{ number_format($row->nominal, 0, ',', '.') }}
                             @if($row->nominal_kotor > 0)
                                 <div style="font-size: 0.72rem; font-weight: 500; color: #5f7167;">
-                                    Dari kotor Rp {{ number_format($row->nominal_kotor, 0, ',', '.') }} (-10% ops)
+                                    Dari kotor Rp {{ number_format($row->nominal_kotor, 0, ',', '.') }} (-{{ $row->persen_ops_label }} ops)
                                 </div>
                             @endif
                             @if($row->sudah_ditransfer > 0 && $row->sisa_belum_transfer > 0)
@@ -121,8 +137,8 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="6" class="text-center py-4 text-muted">
-                            Belum ada data lingkungan.
+                        <td colspan="7" class="empty-ph">
+                            Belum ada data nasabah.
                         </td>
                     </tr>
                 @endforelse
@@ -130,7 +146,7 @@
             @if(count($items) > 0)
             <tfoot style="background: #F8FAF9; font-weight: 700; border-top: 2px solid rgba(15,66,41,0.1);">
                 <tr>
-                    <td colspan="2" class="text-center">TOTAL KESELURUHAN</td>
+                    <td colspan="3" class="text-center">TOTAL KESELURUHAN</td>
                     <td>{{ number_format(collect($items)->sum('berat'), 2, ',', '.') }} kg</td>
                     <td>Rp {{ number_format($totalHasilBulanIni, 0, ',', '.') }}</td>
                     <td></td>
@@ -142,7 +158,7 @@
     </div>
 
     <div class="table-footer-control">
-        <span class="table-pagination-info" id="tabunganPageInfo">Menampilkan {{ count($items) }} lingkungan</span>
+        <span class="table-pagination-info" id="tabunganPageInfo">Menampilkan {{ count($items) }} nasabah</span>
         <nav aria-label="Page navigation">
             <ul class="pagination mb-0 gap-1" id="tabunganPagination"></ul>
         </nav>
@@ -169,8 +185,8 @@
         paginationId: 'tabunganPagination',
         infoId: 'tabunganPageInfo',
         searchInputId: 'searchTbl',
-        itemLabel: 'lingkungan',
-        noMatchText: 'Lingkungan tidak ditemukan.'
+        itemLabel: 'nasabah',
+        noMatchText: 'Nasabah tidak ditemukan.'
     });
 </script>
 @endpush

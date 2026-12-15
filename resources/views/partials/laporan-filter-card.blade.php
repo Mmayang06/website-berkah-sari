@@ -43,9 +43,9 @@
 
             @if($showLingkungan ?? false)
                 <div class="col-sm-6 col-lg-4">
-                    <label class="form-label-custom" for="filter-lingkungan">Lingkungan</label>
+                    <label class="form-label-custom" for="filter-lingkungan">Nasabah</label>
                     <select class="form-select-custom" name="lingkungan" id="filter-lingkungan">
-                        <option value="">Semua Lingkungan</option>
+                        <option value="">Semua Nasabah</option>
                         @foreach($daftarLingkungan as $lingk)
                             <option value="{{ $lingk }}" {{ ($lingkungan ?? '') === $lingk ? 'selected' : '' }}>
                                 {{ $lingk }}

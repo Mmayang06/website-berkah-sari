@@ -32,7 +32,7 @@
             <td colspan="4" class="text-right" style="font-weight: bold;">Rp {{ number_format($saldoAkhir, 0, ',', '.') }}</td>
         </tr>
         <tr>
-            <td colspan="3">Hak Tabungan Lingkungan (Titipan Tabungan)</td>
+            <td colspan="3">Hak Tabungan Nasabah (Titipan Tabungan)</td>
             <td colspan="4" class="text-right" style="font-weight: bold; color: #2e7d32;">Rp {{ number_format($hakTabunganLingkungan, 0, ',', '.') }}</td>
         </tr>
         <tr>

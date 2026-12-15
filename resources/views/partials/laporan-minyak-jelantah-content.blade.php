@@ -43,7 +43,7 @@
                     <tr>
                         <th style="width: 40px;">No</th>
                         <th>Nama Donatur</th>
-                        <th>Lingkungan</th>
+                        <th>Nasabah</th>
                         <th>{{ $namaBulan[0] }} (Rp)</th>
                         <th>{{ $namaBulan[1] }} (Rp)</th>
                         <th>{{ $namaBulan[2] }} (Rp)</th>
@@ -53,7 +53,7 @@
                         <th style="width: 40px;">No</th>
                         <th>Tanggal</th>
                         <th>Nama Donatur</th>
-                        <th>Lingkungan</th>
+                        <th>Nasabah</th>
                         <th>Volume</th>
                     </tr>
                 @endif

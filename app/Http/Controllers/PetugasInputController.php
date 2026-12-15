@@ -14,11 +14,13 @@ class PetugasInputController extends Controller
 
     public function dashboardBs()
     {
+        $this->ensureAppSchema();
         $today = date('Y-m-d');
         $kelompok = 'Sampah';
         $satuanDefault = 'kg';
 
         $daftarLingkungan = DB::table('lingkungan')
+            ->select('id_lingkungan', 'nama_lingkungan', 'tipe')
             ->orderBy('nama_lingkungan', 'asc')
             ->get();
 
@@ -62,11 +64,13 @@ class PetugasInputController extends Controller
 
     public function dashboardMijel()
     {
+        $this->ensureAppSchema();
         $today = date('Y-m-d');
         $kelompok = 'Minyak Jelantah';
         $satuanDefault = 'Liter';
 
         $daftarLingkungan = DB::table('lingkungan')
+            ->select('id_lingkungan', 'nama_lingkungan', 'tipe')
             ->orderBy('nama_lingkungan', 'asc')
             ->get();
 
@@ -119,7 +123,7 @@ class PetugasInputController extends Controller
 
         $lingkungan = DB::table('lingkungan')->where('id_lingkungan', $request->id_lingkungan)->first();
         if (!$lingkungan) {
-            return response()->json(['status' => 'error', 'message' => 'Lingkungan tidak valid.'], 422);
+            return response()->json(['status' => 'error', 'message' => 'Nasabah tidak valid.'], 422);
         }
 
         $result = DB::transaction(function () use ($lingkungan, $request) {

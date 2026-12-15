@@ -105,6 +105,8 @@ class LaporanController extends Controller
 
     private function getLaporanSetoranData($kelompok, $params)
     {
+        $this->ensureAppSchema();
+        $activePersen = $this->getActivePersenOperasional();
         $tipe = $params['tipe'];
         $lingkungan = $params['lingkungan'];
 
@@ -136,14 +138,21 @@ class LaporanController extends Controller
                 DB::raw("SUM(CASE WHEN YEAR(s.tanggal) = {$s3['tahun']} AND MONTH(s.tanggal) = {$s3['bulan']} THEN ds.total ELSE 0 END) as vol_3"),
                 DB::raw('SUM(ds.harga_total) as total_nilai'),
                 DB::raw('SUM(ds.total) as total_berat'),
-                DB::raw('ROUND(fn_potongan_operasional(SUM(ds.harga_total)), 0) as potongan_ops')
+                DB::raw($this->sqlPotonganSumExpr('ds.harga_total', 'ds.persen_operasional') . ' as potongan_ops'),
+                DB::raw('MIN(CASE WHEN ds.harga_total > 0 THEN COALESCE(ds.persen_operasional, 10) END) as min_persen'),
+                DB::raw('MAX(CASE WHEN ds.harga_total > 0 THEN COALESCE(ds.persen_operasional, 10) END) as max_persen')
             )
             ->groupBy('d.id_donatur', 'd.nama_donatur', 'l.nama_lingkungan')
             ->orderBy('d.nama_donatur', 'asc')
             ->get();
 
+            $persenValues = collect();
             foreach ($items as $item) {
                 $item->dana_bersih = max(0, (float) $item->total_nilai - (float) $item->potongan_ops);
+                if ($item->min_persen !== null) {
+                    $persenValues->push($item->min_persen);
+                    $persenValues->push($item->max_persen);
+                }
             }
 
             $totalBerat = $items->sum('total_berat');
@@ -151,8 +160,9 @@ class LaporanController extends Controller
             $potonganOperasional = (float) $items->sum('potongan_ops');
             $totalDanaBersih = (float) $items->sum('dana_bersih');
             $totalDonatur = $items->count();
+            $persenPeriode = $this->describePeriodPersen($persenValues, $activePersen);
 
-            return compact('items', 'totalBerat', 'totalNilai', 'potonganOperasional', 'totalDanaBersih', 'totalDonatur');
+            return compact('items', 'totalBerat', 'totalNilai', 'potonganOperasional', 'totalDanaBersih', 'totalDonatur', 'persenPeriode', 'activePersen');
         } else {
             $query = DB::table('setoran_sampah as s')
                 ->join('donatur as d', 's.id_donatur', '=', 'd.id_donatur')
@@ -177,7 +187,8 @@ class LaporanController extends Controller
                 'k.jenis as jenis_sampah',
                 'ds.total as berat',
                 'ds.harga_total as total_nilai',
-                DB::raw('ROUND(fn_potongan_operasional(ds.harga_total), 0) as potongan_ops'),
+                DB::raw('ROUND(ds.harga_total * COALESCE(ds.persen_operasional, 10) / 100, 0) as potongan_ops'),
+                DB::raw('COALESCE(ds.persen_operasional, 10) as persen_operasional'),
                 'ds.id_penyetoran',
                 'p.nama_pengepul as nama_mitra'
             )
@@ -185,10 +196,15 @@ class LaporanController extends Controller
             ->orderBy('s.id_setoran', 'desc')
             ->get();
 
+            $persenValues = collect();
             foreach ($items as $item) {
-                $item->dana_bersih = ($item->id_penyetoran && $item->total_nilai > 0)
+                $hasVal = $item->id_penyetoran && $item->total_nilai > 0;
+                $item->dana_bersih = $hasVal
                     ? max(0, (float) $item->total_nilai - (float) $item->potongan_ops)
                     : 0;
+                if ($hasVal) {
+                    $persenValues->push($item->persen_operasional);
+                }
             }
 
             $totalBerat = $items->sum('berat');
@@ -196,13 +212,16 @@ class LaporanController extends Controller
             $potonganOperasional = (float) $items->sum('potongan_ops');
             $totalDanaBersih = (float) $items->sum('dana_bersih');
             $totalDonatur = $items->pluck('nama_donatur')->unique()->count();
+            $persenPeriode = $this->describePeriodPersen($persenValues, $activePersen);
 
-            return compact('items', 'totalBerat', 'totalNilai', 'potonganOperasional', 'totalDanaBersih', 'totalDonatur');
+            return compact('items', 'totalBerat', 'totalNilai', 'potonganOperasional', 'totalDanaBersih', 'totalDonatur', 'persenPeriode', 'activePersen');
         }
     }
 
     private function getLaporanOperasionalData($params)
     {
+        $this->ensureAppSchema();
+        $activePersen = $this->getActivePersenOperasional();
         $tipe = $params['tipe'];
 
         $penjualanQuery = DB::table('detail_setoran as ds')
@@ -241,11 +260,31 @@ class LaporanController extends Controller
             $totalTransaksi = $items->count();
         }
 
-        $totalPenjualan = (float) $penjualanQuery->sum('ds.harga_total');
-        $danaOperasional = round((float) DB::selectOne('SELECT fn_potongan_operasional(?) as potongan', [$totalPenjualan])->potongan);
+        $aggPenjualan = $penjualanQuery->selectRaw('
+            COALESCE(' . $this->sqlPotonganSumExpr('ds.harga_total', 'ds.persen_operasional') . ', 0) as total_potongan,
+            MIN(CASE WHEN ds.harga_total > 0 THEN COALESCE(ds.persen_operasional, 10) END) as min_persen,
+            MAX(CASE WHEN ds.harga_total > 0 THEN COALESCE(ds.persen_operasional, 10) END) as max_persen
+        ')->first();
+
+        $danaOperasional = $aggPenjualan ? (float) $aggPenjualan->total_potongan : 0.0;
         $sisaOperasional = $danaOperasional - $totalBiaya;
 
-        return compact('items', 'totalBiaya', 'totalTransaksi', 'danaOperasional', 'sisaOperasional');
+        $persenValues = ($aggPenjualan && $aggPenjualan->min_persen !== null)
+            ? [$aggPenjualan->min_persen, $aggPenjualan->max_persen]
+            : [];
+        $persenPeriode = $this->describePeriodPersen($persenValues, $activePersen);
+        $activePersenFormatted = $this->formatPersen($activePersen);
+
+        return compact(
+            'items',
+            'totalBiaya',
+            'totalTransaksi',
+            'danaOperasional',
+            'sisaOperasional',
+            'persenPeriode',
+            'activePersen',
+            'activePersenFormatted'
+        );
     }
 
     public function bankSampah(Request $request)
@@ -305,6 +344,44 @@ class LaporanController extends Controller
             ->with('focus_id', $id);
     }
 
+    public function updatePersenOperasional(Request $request)
+    {
+        $this->ensureAppSchema();
+
+        $validated = $request->validate([
+            'persen_operasional' => 'required|numeric|min:0|max:100',
+        ], [
+            'persen_operasional.required' => 'Persentase operasional wajib diisi.',
+            'persen_operasional.numeric' => 'Persentase operasional harus berupa angka.',
+            'persen_operasional.min' => 'Persentase operasional minimal 0%.',
+            'persen_operasional.max' => 'Persentase operasional maksimal 100%.',
+        ]);
+
+        $persen = round((float) $validated['persen_operasional'], 2);
+        $rawValue = rtrim(rtrim(number_format($persen, 2, '.', ''), '0'), '.');
+
+        if (DB::table('pengaturan')->where('key', 'persen_operasional')->exists()) {
+            DB::table('pengaturan')
+                ->where('key', 'persen_operasional')
+                ->update([
+                    'value' => $rawValue,
+                    'updated_at' => now(),
+                ]);
+        } else {
+            DB::table('pengaturan')->insert([
+                'key' => 'persen_operasional',
+                'value' => $rawValue,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
+
+        return back()->with(
+            'success',
+            'Persentase biaya operasional aktif diperbarui menjadi ' . $this->formatPersen($persen) . '% untuk penyetoran berikutnya.'
+        );
+    }
+
     private function downloadXlsx(string $baseName, string $labelPeriode, array $rows, array $colWidths, string $sheetName)
     {
         $cleanLabel = preg_replace('/_+/', '_', str_replace([' ', '/', '(', ')', '-', ','], '_', $labelPeriode));
@@ -335,7 +412,7 @@ class LaporanController extends Controller
             $headerRow = [
                 ['v' => 'No', 's' => Xlsx::STYLE_HEADER],
                 ['v' => 'Nama Donatur', 's' => Xlsx::STYLE_HEADER],
-                ['v' => 'Lingkungan', 's' => Xlsx::STYLE_HEADER],
+                ['v' => 'Nasabah', 's' => Xlsx::STYLE_HEADER],
                 ['v' => $params['namaBulan'][0] . ' (Rp)', 's' => Xlsx::STYLE_HEADER],
                 ['v' => $params['namaBulan'][1] . ' (Rp)', 's' => Xlsx::STYLE_HEADER],
                 ['v' => $params['namaBulan'][2] . ' (Rp)', 's' => Xlsx::STYLE_HEADER],
@@ -343,8 +420,8 @@ class LaporanController extends Controller
             ];
             $widths = [6, 26, 22, 18, 18, 18, 20];
             if ($includeJenis) {
-                $headerRow[] = ['v' => 'Dana Bersih Lingkungan (Rp)', 's' => Xlsx::STYLE_HEADER];
-                $widths[] = 24;
+                $headerRow[] = ['v' => 'Dana Bersih Nasabah (' . $data['persenPeriode']['bersih'] . ') (Rp)', 's' => Xlsx::STYLE_HEADER];
+                $widths[] = 26;
             }
             $rows[] = $headerRow;
 
@@ -387,7 +464,7 @@ class LaporanController extends Controller
             ['v' => 'No', 's' => Xlsx::STYLE_HEADER],
             ['v' => 'Tanggal', 's' => Xlsx::STYLE_HEADER],
             ['v' => 'Nama Donatur', 's' => Xlsx::STYLE_HEADER],
-            ['v' => 'Lingkungan', 's' => Xlsx::STYLE_HEADER],
+            ['v' => 'Nasabah', 's' => Xlsx::STYLE_HEADER],
         ];
         if ($includeJenis) {
             $headerRow[] = ['v' => 'Jenis Sampah', 's' => Xlsx::STYLE_HEADER];
@@ -395,7 +472,7 @@ class LaporanController extends Controller
         $headerRow[] = ['v' => $unitHeader, 's' => Xlsx::STYLE_HEADER];
         $headerRow[] = ['v' => 'Total Nilai (Rp)', 's' => Xlsx::STYLE_HEADER];
         if ($includeJenis) {
-            $headerRow[] = ['v' => 'Dana Bersih Lingkungan (Rp)', 's' => Xlsx::STYLE_HEADER];
+            $headerRow[] = ['v' => 'Dana Bersih Nasabah (' . $data['persenPeriode']['bersih'] . ') (Rp)', 's' => Xlsx::STYLE_HEADER];
         }
         $rows[] = $headerRow;
 
@@ -466,7 +543,7 @@ class LaporanController extends Controller
             [['v' => 'Periode: ' . $params['labelPeriode'], 's' => Xlsx::STYLE_SUBTITLE, 'colspan' => $colCount]],
             [],
             [
-                ['v' => 'Dana Biaya Operasional (10%)', 's' => Xlsx::STYLE_INFO_LABEL, 'colspan' => $colCount - 1],
+                ['v' => 'Dana Biaya Operasional (' . $data['persenPeriode']['ops'] . ')', 's' => Xlsx::STYLE_INFO_LABEL, 'colspan' => $colCount - 1],
                 ['v' => (float) $data['danaOperasional'], 's' => Xlsx::STYLE_INFO_INT],
             ],
             [
@@ -546,6 +623,9 @@ class LaporanController extends Controller
 
     private function getRekonsiliasiData($bulan, $tahun)
     {
+        $this->ensureAppSchema();
+        $activePersen = $this->getActivePersenOperasional();
+
         if (!Schema::hasTable('tabungan_lingkungan')) {
             Schema::create('tabungan_lingkungan', function ($table) {
                 $table->id('id_tabungan');
@@ -624,8 +704,16 @@ class LaporanController extends Controller
 
         $mutasi = [];
 
+        $persenValues = DB::table('detail_setoran as ds')
+            ->join('setoran_sampah as s', 'ds.id_setoran', '=', 's.id_setoran')
+            ->whereYear('s.tanggal', $tahun)
+            ->whereMonth('s.tanggal', $bulan)
+            ->where('ds.harga_total', '>', 0)
+            ->pluck('ds.persen_operasional');
+        $persenPeriode = $this->describePeriodPersen($persenValues, $activePersen);
+
         foreach ($setoranBulanIni as $item) {
-            $lingk = $item->nama_lingkungan ? " - Lingkungan {$item->nama_lingkungan}" : "";
+            $lingk = $item->nama_lingkungan ? " - {$item->nama_lingkungan}" : "";
             $mutasi[] = [
                 'tanggal' => $item->tanggal,
                 'keterangan' => "Pemasukan Bank Sampah ({$item->nama_donatur}{$lingk})",
@@ -649,8 +737,8 @@ class LaporanController extends Controller
             $tglTf = $item->updated_at ? date('Y-m-d', strtotime($item->updated_at)) : $tglAkhirBulan;
             $mutasi[] = [
                 'tanggal' => $tglTf,
-                'keterangan' => "Transfer Hasil Bank Sampah ke Lingkungan {$item->nama_lingkungan} (90% bersih)",
-                'kategori' => 'Transfer Lingkungan',
+                'keterangan' => "Transfer Hasil Bank Sampah ke {$item->nama_lingkungan} ({$persenPeriode['bersih']} bersih)",
+                'kategori' => 'Transfer Nasabah',
                 'masuk' => 0,
                 'keluar' => (float) $item->nominal,
             ];
@@ -727,7 +815,7 @@ class LaporanController extends Controller
                 ['v' => (float) $data['saldoAkhir'], 's' => Xlsx::STYLE_INT_BOLD_RIGHT, 'colspan' => 3],
             ],
             [
-                ['v' => 'Hak Tabungan Lingkungan (Titipan Tabungan)', 's' => Xlsx::STYLE_TEXT_LEFT, 'colspan' => 4],
+                ['v' => 'Hak Tabungan Nasabah (Titipan Tabungan)', 's' => Xlsx::STYLE_TEXT_LEFT, 'colspan' => 4],
                 ['v' => (float) $data['hakTabunganLingkungan'], 's' => Xlsx::STYLE_INT_BOLD_RIGHT, 'colspan' => 3],
             ],
             [

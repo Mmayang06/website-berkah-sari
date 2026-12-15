@@ -11,6 +11,8 @@ class TabunganLingkunganController extends Controller
 {
     public function index(Request $request)
     {
+        $this->ensureAppSchema();
+
         if (!Schema::hasTable('tabungan_lingkungan')) {
             Schema::create('tabungan_lingkungan', function ($table) {
                 $table->id('id_tabungan');
@@ -25,11 +27,18 @@ class TabunganLingkunganController extends Controller
 
         $bulan = (int) $request->get('bulan', date('n'));
         $tahun = (int) $request->get('tahun', date('Y'));
+        $tipeFilter = $request->get('tipe', '');
+        if (!in_array($tipeFilter, ['', 'lingkungan', 'individu'], true)) {
+            $tipeFilter = '';
+        }
         $namaBulan = Carbon::create()->month($bulan)->locale('id')->isoFormat('MMMM');
+        $activePersen = $this->getActivePersenOperasional();
 
-        $daftar_lingkungan = DB::table('lingkungan')
-            ->orderBy('nama_lingkungan', 'asc')
-            ->get();
+        $lingkunganQuery = DB::table('lingkungan')->orderBy('nama_lingkungan', 'asc');
+        if ($tipeFilter !== '') {
+            $lingkunganQuery->where('tipe', $tipeFilter);
+        }
+        $daftar_lingkungan = $lingkunganQuery->get();
 
         $penjualan = DB::table('setoran_sampah as s')
             ->join('donatur as d', 's.id_donatur', '=', 'd.id_donatur')
@@ -41,8 +50,11 @@ class TabunganLingkunganController extends Controller
             ->select(
                 'd.id_lingkungan',
                 DB::raw('SUM(ds.harga_total) as total_nominal'),
+                DB::raw($this->sqlPotonganSumExpr('ds.harga_total', 'ds.persen_operasional') . ' as total_potongan'),
                 DB::raw('SUM(ds.total) as total_berat'),
-                DB::raw('COUNT(DISTINCT d.id_donatur) as total_donatur')
+                DB::raw('COUNT(DISTINCT d.id_donatur) as total_donatur'),
+                DB::raw('MIN(CASE WHEN ds.harga_total > 0 THEN COALESCE(ds.persen_operasional, 10) END) as min_persen'),
+                DB::raw('MAX(CASE WHEN ds.harga_total > 0 THEN COALESCE(ds.persen_operasional, 10) END) as max_persen')
             )
             ->groupBy('d.id_lingkungan')
             ->get()
@@ -61,9 +73,20 @@ class TabunganLingkunganController extends Controller
             $tbRows = $tabunganBulanIni->get($id, collect());
 
             $kotor = $pj ? (float) $pj->total_nominal : 0;
-            $nominal = $this->hitungHakBersih($kotor);
+            $potongan = $pj ? (float) $pj->total_potongan : 0;
+            $nominal = max(0.0, $kotor - $potongan);
             $berat = $pj ? (float) $pj->total_berat : 0;
             $donatur = $pj ? (int) $pj->total_donatur : 0;
+
+            if ($pj && $pj->min_persen !== null) {
+                $minP = (float) $pj->min_persen;
+                $maxP = (float) $pj->max_persen;
+                $persenOpsLabel = abs($minP - $maxP) < 0.005
+                    ? $this->formatPersen($minP) . '%'
+                    : $this->formatPersen($minP) . '–' . $this->formatPersen($maxP) . '%';
+            } else {
+                $persenOpsLabel = $this->formatPersen($activePersen) . '%';
+            }
 
             $rowDitransfer = $tbRows->firstWhere('status', 'Ditransfer');
             $rowAktif = $tbRows->first(fn ($r) => $r->status !== 'Ditransfer');
@@ -108,10 +131,12 @@ class TabunganLingkunganController extends Controller
             $items[] = (object) [
                 'id_lingkungan' => $id,
                 'nama_lingkungan' => $lingk->nama_lingkungan,
+                'tipe' => ($lingk->tipe ?? 'lingkungan') === 'individu' ? 'individu' : 'lingkungan',
                 'donatur' => $donatur,
                 'berat' => $berat,
                 'nominal_kotor' => $kotor,
                 'nominal' => $nominal,
+                'persen_ops_label' => $persenOpsLabel,
                 'sudah_ditransfer' => $sudahDitransfer,
                 'sisa_belum_transfer' => $sisaBelumTransfer,
                 'status' => $status,
@@ -129,23 +154,36 @@ class TabunganLingkunganController extends Controller
             return strcasecmp($a->nama_lingkungan, $b->nama_lingkungan);
         });
 
-        $totalTabunganSemua = (float) DB::table('tabungan_lingkungan')
-            ->where('status', 'Ditabung')
-            ->sum('nominal');
-
+        $totalTabunganSemua = collect($items)->sum('saldo_tabungan');
         $totalHasilBulanIni = collect($items)->sum('nominal');
 
-        $totalTransferBulanIni = (float) DB::table('tabungan_lingkungan')
-            ->where('bulan', $bulan)
-            ->where('tahun', $tahun)
-            ->where('status', 'Ditransfer')
-            ->sum('nominal');
+        $idLingkunganAktif = $daftar_lingkungan->pluck('id_lingkungan');
+        $totalTransferBulanIni = $idLingkunganAktif->isEmpty()
+            ? 0.0
+            : (float) DB::table('tabungan_lingkungan')
+                ->where('bulan', $bulan)
+                ->where('tahun', $tahun)
+                ->where('status', 'Ditransfer')
+                ->whereIn('id_lingkungan', $idLingkunganAktif)
+                ->sum('nominal');
+
+        $periodPersenValues = collect();
+        foreach ($daftar_lingkungan as $lingk) {
+            $pj = $penjualan->get($lingk->id_lingkungan);
+            if ($pj && $pj->min_persen !== null) {
+                $periodPersenValues->push($pj->min_persen);
+                $periodPersenValues->push($pj->max_persen);
+            }
+        }
+        $persenPeriode = $this->describePeriodPersen($periodPersenValues, $activePersen);
 
         return view('ketua.tabungan-lingkungan', compact(
             'items',
             'bulan',
             'tahun',
+            'tipeFilter',
             'namaBulan',
+            'persenPeriode',
             'totalTabunganSemua',
             'totalHasilBulanIni',
             'totalTransferBulanIni'
@@ -154,6 +192,8 @@ class TabunganLingkunganController extends Controller
 
     public function updateStatus(Request $request)
     {
+        $this->ensureAppSchema();
+
         $request->validate([
             'id_lingkungan' => 'required|integer',
             'bulan' => 'required|integer|min:1|max:12',
@@ -165,7 +205,7 @@ class TabunganLingkunganController extends Controller
         $bulan = (int) $request->bulan;
         $tahun = (int) $request->tahun;
 
-        $totalKotor = (float) DB::table('setoran_sampah as s')
+        $agg = DB::table('setoran_sampah as s')
             ->join('donatur as d', 's.id_donatur', '=', 'd.id_donatur')
             ->join('detail_setoran as ds', 's.id_setoran', '=', 'ds.id_setoran')
             ->join('kategori_sampah as k', 'ds.id_kategori', '=', 'k.id_kategori')
@@ -173,9 +213,12 @@ class TabunganLingkunganController extends Controller
             ->where('d.id_lingkungan', $idLingkungan)
             ->whereYear('s.tanggal', $tahun)
             ->whereMonth('s.tanggal', $bulan)
-            ->sum('ds.harga_total');
+            ->selectRaw('COALESCE(SUM(ds.harga_total), 0) as total_kotor, COALESCE(' . $this->sqlPotonganSumExpr('ds.harga_total', 'ds.persen_operasional') . ', 0) as total_potongan')
+            ->first();
 
-        $totalNominal = $this->hitungHakBersih($totalKotor);
+        $totalKotor = $agg ? (float) $agg->total_kotor : 0.0;
+        $totalPotongan = $agg ? (float) $agg->total_potongan : 0.0;
+        $totalNominal = max(0.0, $totalKotor - $totalPotongan);
 
         $errorMsg = null;
 
@@ -255,21 +298,7 @@ class TabunganLingkunganController extends Controller
             return redirect()->back()->with('error', $errorMsg);
         }
 
-        return redirect()->back()->with('success', 'Status penyaluran lingkungan berhasil diperbarui!');
-    }
-
-    /**
-     * Hitung hak bersih lingkungan (90%) setelah dikurangi potongan operasional 10%.
-     */
-    private function hitungHakBersih(float $totalKotor): float
-    {
-        if ($totalKotor <= 0) {
-            return 0.0;
-        }
-
-        $potongan = round((float) DB::selectOne('SELECT fn_potongan_operasional(?) as potongan', [$totalKotor])->potongan);
-
-        return max(0.0, $totalKotor - $potongan);
+        return redirect()->back()->with('success', 'Status penyaluran nasabah berhasil diperbarui!');
     }
 }
 

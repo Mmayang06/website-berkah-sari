@@ -10,9 +10,9 @@
 <div class="row g-3 mb-4">
     <div class="col-md-4">
         <div class="summary-card">
-            <div class="summary-label">Dana Biaya Operasional (10%)</div>
+            <div class="summary-label">Dana Biaya Operasional ({{ $persenPeriode['ops'] }})</div>
             <div class="summary-value">Rp {{ number_format($danaOperasional, 0, ',', '.') }}</div>
-            <div class="summary-unit">10% dari total penjualan kotor</div>
+            <div class="summary-unit">{{ $persenPeriode['ops'] }} dari total penjualan kotor &bull; Tarif aktif: {{ $activePersenFormatted }}%</div>
         </div>
     </div>
     <div class="col-md-4">
@@ -41,6 +41,11 @@
                 <i class="bi bi-search table-search-icon"></i>
                 <input type="text" class="table-search-input" placeholder="Cari data..." id="searchTbl">
             </div>
+            @if(($rolePrefix ?? '') === 'ketua')
+                <button type="button" class="btn-table-action" data-bs-toggle="modal" data-bs-target="#modalAturPersenOps" id="btnAturPersenOps">
+                    <i class="fas fa-sliders-h"></i> Atur Persentase ({{ $activePersenFormatted }}%)
+                </button>
+            @endif
             <button type="button" class="btn-add-primary" data-bs-toggle="modal" data-bs-target="#modalTambahPengeluaran" id="btnTambahPengeluaran">
                 <i class="fas fa-plus"></i> Tambah Pengeluaran
             </button>
@@ -170,6 +175,40 @@
         </div>
     </div>
 </div>
+
+@if(($rolePrefix ?? '') === 'ketua')
+<div class="modal fade" id="modalAturPersenOps" tabindex="-1" aria-labelledby="modalAturPersenOpsLabel" aria-hidden="true" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 480px;">
+        <div class="modal-content modal-card-custom">
+            <div class="d-flex justify-content-between align-items-center mb-4 pb-3 border-bottom">
+                <h5 class="card-title mb-0" id="modalAturPersenOpsLabel" style="font-family: 'Jost', sans-serif; font-size: 1.15rem; color: var(--dark); font-weight: 700;">
+                    Atur Persentase Operasional
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+
+            <form method="POST" action="{{ route('ketua.pengaturan-operasional.update') }}">
+                @csrf
+                <div class="mb-3">
+                    <label for="persen_operasional" class="form-label-custom">Persentase Biaya Operasional (%) <span class="text-danger">*</span></label>
+                    <div class="input-group">
+                        <input type="number" class="form-control-custom" id="persen_operasional" name="persen_operasional" value="{{ old('persen_operasional', $activePersen ?? 10) }}" min="0" max="100" step="0.01" required style="border-radius: 8px 0 0 8px;">
+                        <span class="input-group-text" style="border-radius: 0 8px 8px 0; border-color: rgba(15, 66, 41, 0.15); background-color: #f8faf9; font-weight: 600; color: var(--dark);">%</span>
+                    </div>
+                    <small class="text-muted d-block mt-2" style="font-size: .78rem;">
+                        Tarif ini berlaku untuk penyetoran ke Bank Sampah Induk berikutnya. Riwayat transaksi sebelumnya tetap mengikuti tarif saat dicatat.
+                    </small>
+                </div>
+
+                <div class="d-flex justify-content-end gap-2 pt-3 border-top">
+                    <button type="button" class="btn-custom btn-custom-light" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn-custom btn-custom-primary">Simpan</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+@endif
 
 @push('scripts')
 <script>

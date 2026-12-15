@@ -26,7 +26,7 @@
     </div>
     <div class="col-md-4">
         <div class="summary-card">
-            <div class="summary-label">Hak Tabungan Lingkungan</div>
+            <div class="summary-label">Hak Tabungan Nasabah</div>
             <div class="summary-value text-success">
                 Rp {{ number_format($hakTabunganLingkungan, 0, ',', '.') }}
             </div>
@@ -122,7 +122,7 @@
                             @elseif($row['kategori'] == 'Operasional')
                                 <span class="badge bg-danger">Operasional</span>
                             @else
-                                <span class="badge bg-warning text-dark">Transfer Lingkungan</span>
+                                <span class="badge bg-warning text-dark">Transfer Nasabah</span>
                             @endif
                         </td>
                         <td style="text-align: right;" class="{{ $row['masuk'] > 0 ? 'text-success fw-bold' : '' }}">

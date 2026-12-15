@@ -82,7 +82,7 @@
                 <i class="fas fa-user-cog"></i> Kelola User
             </a>
             <a href="{{ route('ketua.kelola-lingkungan') }}" class="nav-link {{ request()->routeIs('ketua.kelola-lingkungan*') ? 'active' : '' }}">
-                <i class="fas fa-map-marker-alt"></i> Kelola Lingkungan
+                <i class="fas fa-users"></i> Kelola Nasabah
             </a>
             <a href="{{ route('ketua.pengepul') }}" class="nav-link {{ request()->routeIs('ketua.pengepul*', 'ketua.katalog*') ? 'active' : '' }}">
                 <i class="fas fa-truck"></i> Bank Sampah Induk
@@ -94,7 +94,7 @@
                 <i class="fas fa-recycle"></i> Kategori Sampah
             </a>
             <a href="{{ route('ketua.tabungan-lingkungan') }}" class="nav-link {{ request()->routeIs('ketua.tabungan-lingkungan*') ? 'active' : '' }}">
-                <i class="fas fa-wallet"></i> Tabungan Lingkungan
+                <i class="fas fa-wallet"></i> Tabungan Nasabah
             </a>
 
             <div class="nav-section-label">Laporan</div>
