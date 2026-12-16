@@ -21,6 +21,7 @@ class SimpleXlsxWriter
     public const STYLE_INFO_INT = 14;
     public const STYLE_TOTAL_RIGHT = 15;
     public const STYLE_TEXT_BOLD_CENTER = 16;
+    public const STYLE_TEXT_WRAP_LEFT = 17;
 
     /**
      * Build an OOXML (.xlsx) binary string from rows, column widths, and optional merged ranges.
@@ -57,40 +58,75 @@ class SimpleXlsxWriter
 
         $sheetData = '<sheetData>';
         $merges = [];
+        $occupied = [];
 
         foreach ($rows as $rIdx => $row) {
             $rowNum = $rIdx + 1;
+            $maxLines = 1;
+            foreach ($row as $cell) {
+                $val = $cell['v'] ?? '';
+                $rSpan = (int) ($cell['rowspan'] ?? 1);
+                if ($rSpan === 1 && is_string($val) && str_contains($val, "\n")) {
+                    $maxLines = max($maxLines, substr_count($val, "\n") + 1);
+                }
+            }
+
             $rowHeight = '';
             if (!empty($row) && isset($row[0]['s']) && $row[0]['s'] === self::STYLE_TITLE) {
                 $rowHeight = ' ht="24" customHeight="1"';
             } elseif (!empty($row) && isset($row[0]['s']) && $row[0]['s'] === self::STYLE_HEADER) {
                 $rowHeight = ' ht="24" customHeight="1"';
+            } elseif ($maxLines > 1) {
+                $ht = max(20, $maxLines * 14 + 6);
+                $rowHeight = ' ht="' . $ht . '" customHeight="1"';
             }
-            $sheetData .= '<row r="' . $rowNum . '"' . $rowHeight . '>';
+
+            $rowCells = [];
+            if (isset($occupied[$rowNum])) {
+                foreach ($occupied[$rowNum] as $occCol => $occStyle) {
+                    $occRef = self::colLetter($occCol) . $rowNum;
+                    $rowCells[$occCol] = '<c r="' . $occRef . '" s="' . $occStyle . '"/>';
+                }
+            }
 
             $colIdx = 1;
             foreach ($row as $cell) {
+                while (isset($occupied[$rowNum][$colIdx])) {
+                    $colIdx++;
+                }
+
                 $val = $cell['v'] ?? '';
                 $style = (int) ($cell['s'] ?? self::STYLE_DEFAULT);
-                $colspan = (int) ($cell['colspan'] ?? 1);
+                $colspan = max(1, (int) ($cell['colspan'] ?? 1));
+                $rowspan = max(1, (int) ($cell['rowspan'] ?? 1));
                 $type = $cell['t'] ?? (is_int($val) || is_float($val) ? 'n' : 's');
 
                 $startRef = self::colLetter($colIdx) . $rowNum;
-                $sheetData .= self::cellXml($startRef, $val, $style, $type);
+                $rowCells[$colIdx] = self::cellXml($startRef, $val, $style, $type);
 
-                if ($colspan > 1) {
-                    $endRef = self::colLetter($colIdx + $colspan - 1) . $rowNum;
+                if ($colspan > 1 || $rowspan > 1) {
+                    $endRef = self::colLetter($colIdx + $colspan - 1) . ($rowNum + $rowspan - 1);
                     $merges[] = $startRef . ':' . $endRef;
-                    for ($k = 1; $k < $colspan; $k++) {
-                        $emptyRef = self::colLetter($colIdx + $k) . $rowNum;
-                        $sheetData .= '<c r="' . $emptyRef . '" s="' . $style . '"/>';
+                    for ($dr = 0; $dr < $rowspan; $dr++) {
+                        for ($dc = 0; $dc < $colspan; $dc++) {
+                            if ($dr === 0 && $dc === 0) {
+                                continue;
+                            }
+                            if ($dr === 0) {
+                                $emptyRef = self::colLetter($colIdx + $dc) . $rowNum;
+                                $rowCells[$colIdx + $dc] = '<c r="' . $emptyRef . '" s="' . $style . '"/>';
+                            } else {
+                                $occupied[$rowNum + $dr][$colIdx + $dc] = $style;
+                            }
+                        }
                     }
                 }
 
                 $colIdx += $colspan;
             }
 
-            $sheetData .= '</row>';
+            ksort($rowCells);
+            $sheetData .= '<row r="' . $rowNum . '"' . $rowHeight . '>' . implode('', $rowCells) . '</row>';
         }
         $sheetData .= '</sheetData>';
 
@@ -219,7 +255,7 @@ class SimpleXlsxWriter
             . '</border>'
             . '</borders>'
             . '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
-            . '<cellXfs count="17">'
+            . '<cellXfs count="18">'
             // 0: default
             . '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
             // 1: title
@@ -254,6 +290,8 @@ class SimpleXlsxWriter
             . '<xf numFmtId="0" fontId="4" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>'
             // 16: text bold center
             . '<xf numFmtId="0" fontId="4" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'
+            // 17: text wrapped left
+            . '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>'
             . '</cellXfs>'
             . '</styleSheet>';
     }

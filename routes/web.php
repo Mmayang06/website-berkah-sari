@@ -61,6 +61,7 @@ Route::prefix('ketua')->name('ketua.')->middleware(['auth', 'role:admin,ketua'])
     Route::get('/penyetoran/export-bsi', [PenyetoranIndukController::class, 'exportBsi'])->name('penyetoran.export-bsi');
 
     Route::get('/tabungan-lingkungan', [TabunganLingkunganController::class, 'index'])->name('tabungan-lingkungan');
+    Route::get('/tabungan-lingkungan/export', [TabunganLingkunganController::class, 'export'])->name('tabungan-lingkungan.export');
     Route::post('/tabungan-lingkungan/update-status', [TabunganLingkunganController::class, 'updateStatus'])->name('tabungan-lingkungan.update-status');
 
     // Laporan

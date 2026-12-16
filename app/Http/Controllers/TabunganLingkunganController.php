@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\SimpleXlsxWriter as Xlsx;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -82,6 +83,27 @@ class TabunganLingkunganController extends Controller
             ->get()
             ->groupBy('id_lingkungan');
 
+        $detailSetoran = DB::table('setoran_sampah as s')
+            ->join('donatur as d', 's.id_donatur', '=', 'd.id_donatur')
+            ->join('detail_setoran as ds', 's.id_setoran', '=', 'ds.id_setoran')
+            ->join('kategori_sampah as k', 'ds.id_kategori', '=', 'k.id_kategori')
+            ->whereYear('s.tanggal', $tahun)
+            ->whereMonth('s.tanggal', $bulan)
+            ->select(
+                'd.id_lingkungan',
+                'k.id_kategori',
+                'k.jenis',
+                'k.satuan',
+                'k.kelompok',
+                DB::raw('SUM(ds.total) as berat'),
+                DB::raw('SUM(ds.harga_total) as total_kotor'),
+                DB::raw($this->sqlPotonganSumExpr('ds.harga_total', 'ds.persen_operasional') . ' as potongan_ops')
+            )
+            ->groupBy('d.id_lingkungan', 'k.id_kategori', 'k.jenis', 'k.satuan', 'k.kelompok')
+            ->orderBy('k.jenis', 'asc')
+            ->get()
+            ->groupBy('id_lingkungan');
+
         $items = [];
         foreach ($daftar_lingkungan as $lingk) {
             $id = $lingk->id_lingkungan;
@@ -141,12 +163,38 @@ class TabunganLingkunganController extends Controller
                 ->where('status', 'Ditabung')
                 ->sum('nominal');
 
+            $tfSource = $rowDitransfer ?: $lingk;
+            $rekTransferLines = $this->formatRekeningLines(
+                $tfSource->no_rekening ?? null,
+                $tfSource->bank_rekening ?? null,
+                $tfSource->atas_nama_rekening ?? null
+            );
+
+            $detailJenis = $detailSetoran->get($id, collect())->map(function ($dRow) {
+                $bersih = max(0.0, (float) $dRow->total_kotor - (float) $dRow->potongan_ops);
+                $beratKat = (float) $dRow->berat;
+                $hargaNett = ($beratKat > 0 && $bersih > 0) ? round($bersih / $beratKat, 0) : 0;
+
+                return [
+                    'id_kategori' => (int) $dRow->id_kategori,
+                    'jenis' => $dRow->jenis,
+                    'satuan' => $dRow->satuan ?? 'kg',
+                    'kelompok' => $dRow->kelompok ?? 'Sampah',
+                    'berat' => $beratKat,
+                    'harga_nett' => $hargaNett,
+                    'dana_bersih' => $bersih,
+                ];
+            })->values()->all();
+
             $items[] = (object) [
                 'id_lingkungan' => $id,
                 'nama_lingkungan' => $lingk->nama_lingkungan,
                 'tipe' => ($lingk->tipe ?? 'lingkungan') === 'individu' ? 'individu' : 'lingkungan',
                 'no_rekening' => $lingk->no_rekening ?? '',
-                'no_rekening_transfer' => $rowDitransfer->no_rekening ?? ($lingk->no_rekening ?? ''),
+                'bank_rekening' => $lingk->bank_rekening ?? '',
+                'atas_nama_rekening' => $lingk->atas_nama_rekening ?? '',
+                'rekening_transfer_lines' => $rekTransferLines,
+                'detail_jenis' => $detailJenis,
                 'donatur' => $donatur,
                 'berat' => $berat,
                 'liter' => $liter,
@@ -210,8 +258,10 @@ class TabunganLingkunganController extends Controller
     {
         $this->ensureAppSchema();
 
-        if ($request->has('no_rekening')) {
-            $request->merge(['no_rekening' => $this->normalizeSpaces($request->input('no_rekening'))]);
+        foreach (['no_rekening', 'bank_rekening', 'atas_nama_rekening'] as $field) {
+            if ($request->has($field)) {
+                $request->merge([$field => $this->normalizeSpaces($request->input($field))]);
+            }
         }
 
         $request->validate([
@@ -220,15 +270,24 @@ class TabunganLingkunganController extends Controller
             'tahun' => 'required|integer',
             'status' => 'required|in:Ditabung,Ditransfer,Didonasikan',
             'no_rekening' => 'required_if:status,Ditransfer|nullable|string|max:100',
+            'bank_rekening' => 'required_if:status,Ditransfer|nullable|string|max:60',
+            'atas_nama_rekening' => 'required_if:status,Ditransfer|nullable|string|max:100',
         ], [
             'no_rekening.required_if' => 'Nomor rekening nasabah wajib diisi saat status Ditransfer.',
             'no_rekening.max' => 'Nomor rekening maksimal 100 karakter.',
+            'bank_rekening.required_if' => 'Nama bank wajib diisi saat status Ditransfer.',
+            'bank_rekening.max' => 'Nama bank maksimal 60 karakter.',
+            'atas_nama_rekening.required_if' => 'Nama pemilik rekening wajib diisi saat status Ditransfer.',
+            'atas_nama_rekening.max' => 'Nama pemilik rekening maksimal 100 karakter.',
         ]);
 
         $idLingkungan = (int) $request->id_lingkungan;
         $bulan = (int) $request->bulan;
         $tahun = (int) $request->tahun;
-        $noRekening = $request->status === 'Ditransfer' ? (string) $request->no_rekening : null;
+        $isTransfer = $request->status === 'Ditransfer';
+        $noRekening = $isTransfer ? (string) $request->no_rekening : null;
+        $bankRekening = $isTransfer ? (string) $request->bank_rekening : null;
+        $atasNamaRekening = $isTransfer ? (string) $request->atas_nama_rekening : null;
 
         $agg = DB::table('setoran_sampah as s')
             ->join('donatur as d', 's.id_donatur', '=', 'd.id_donatur')
@@ -246,7 +305,7 @@ class TabunganLingkunganController extends Controller
 
         $errorMsg = null;
 
-        DB::transaction(function () use ($idLingkungan, $bulan, $tahun, $totalNominal, $request, $noRekening, &$errorMsg) {
+        DB::transaction(function () use ($idLingkungan, $bulan, $tahun, $totalNominal, $request, $noRekening, $bankRekening, $atasNamaRekening, &$errorMsg) {
             $rowDitransfer = DB::table('tabungan_lingkungan')
                 ->where('id_lingkungan', $idLingkungan)
                 ->where('bulan', $bulan)
@@ -297,30 +356,34 @@ class TabunganLingkunganController extends Controller
                         ->delete();
                 }
 
+                $rekPayload = [
+                    'no_rekening' => $noRekening,
+                    'bank_rekening' => $bankRekening,
+                    'atas_nama_rekening' => $atasNamaRekening,
+                ];
+
                 if ($rowDitransfer) {
                     DB::table('tabungan_lingkungan')
                         ->where('id_tabungan', $rowDitransfer->id_tabungan)
-                        ->update([
+                        ->update(array_merge($rekPayload, [
                             'nominal' => $sudahDitransfer + $sisa,
-                            'no_rekening' => $noRekening,
                             'updated_at' => now(),
-                        ]);
+                        ]));
                 } else {
-                    DB::table('tabungan_lingkungan')->insert([
+                    DB::table('tabungan_lingkungan')->insert(array_merge($rekPayload, [
                         'id_lingkungan' => $idLingkungan,
                         'bulan' => $bulan,
                         'tahun' => $tahun,
                         'nominal' => $sisa,
                         'status' => 'Ditransfer',
-                        'no_rekening' => $noRekening,
                         'created_at' => now(),
                         'updated_at' => now(),
-                    ]);
+                    ]));
                 }
 
                 DB::table('lingkungan')
                     ->where('id_lingkungan', $idLingkungan)
-                    ->update(['no_rekening' => $noRekening]);
+                    ->update($rekPayload);
             }
         });
 
@@ -336,6 +399,123 @@ class TabunganLingkunganController extends Controller
         }
 
         return redirect()->route('ketua.laporan-bank-sampah', $redirectParams)->with('success', 'Status penyaluran nasabah berhasil diperbarui!');
+    }
+
+    public function export(Request $request)
+    {
+        $data = $this->buildIndexData($request);
+        $kategoriList = DB::table('kategori_sampah')
+            ->select('id_kategori', 'jenis', 'satuan', 'kelompok')
+            ->orderBy('kelompok', 'asc')
+            ->orderBy('jenis', 'asc')
+            ->get();
+
+        [$rows, $widths] = $this->buildMatrixExportRows($data, $kategoriList);
+        $labelPeriode = "{$data['namaBulan']} {$data['tahun']}";
+
+        return $this->downloadXlsx('Penyaluran_Tabungan_Nasabah', $labelPeriode, $rows, $widths, 'Penyaluran Nasabah');
+    }
+
+    public function buildMatrixExportRows(array $data, $kategoriList): array
+    {
+        $kategoriList = collect($kategoriList);
+        $colCount = 7 + $kategoriList->count();
+        $labelPeriode = "{$data['namaBulan']} {$data['tahun']}";
+        if (($data['tipeFilter'] ?? '') === 'lingkungan') {
+            $labelPeriode .= ' (Lingkungan)';
+        } elseif (($data['tipeFilter'] ?? '') === 'individu') {
+            $labelPeriode .= ' (Individual)';
+        }
+
+        $rows = [
+            [['v' => 'REKAP PENIMBANGAN & PENYALURAN NASABAH SILIH ASIH', 's' => Xlsx::STYLE_TITLE, 'colspan' => $colCount]],
+            [['v' => 'Periode: ' . $labelPeriode, 's' => Xlsx::STYLE_SUBTITLE, 'colspan' => $colCount]],
+            [],
+        ];
+
+        $headerRow = [
+            ['v' => 'No', 's' => Xlsx::STYLE_HEADER],
+            ['v' => 'Nama Nasabah', 's' => Xlsx::STYLE_HEADER],
+            ['v' => 'Tipe', 's' => Xlsx::STYLE_HEADER],
+        ];
+        $widths = [6, 24, 13];
+        $colSums = [];
+
+        foreach ($kategoriList as $kat) {
+            $headerRow[] = ['v' => "{$kat->jenis} ({$kat->satuan})", 's' => Xlsx::STYLE_HEADER];
+            $widths[] = max(12, min(18, mb_strlen($kat->jenis) + 6));
+            $colSums[$kat->id_kategori] = 0.0;
+        }
+
+        $headerRow[] = ['v' => 'Jml Jenis', 's' => Xlsx::STYLE_HEADER];
+        $headerRow[] = ['v' => 'Hasil Bulan Ini (Rp)', 's' => Xlsx::STYLE_HEADER];
+        $headerRow[] = ['v' => 'Status Penyaluran', 's' => Xlsx::STYLE_HEADER];
+        $headerRow[] = ['v' => 'Total Tabungan (Rp)', 's' => Xlsx::STYLE_HEADER];
+        $widths = array_merge($widths, [10, 18, 24, 18]);
+        $rows[] = $headerRow;
+
+        foreach ($data['items'] as $i => $row) {
+            $byKat = collect($row->detail_jenis ?? [])->keyBy('id_kategori');
+            $dataRow = [
+                ['v' => $i + 1, 's' => Xlsx::STYLE_TEXT_CENTER],
+                ['v' => $row->nama_lingkungan, 's' => Xlsx::STYLE_TEXT_LEFT],
+                ['v' => ($row->tipe ?? 'lingkungan') === 'individu' ? 'Individual' : 'Lingkungan', 's' => Xlsx::STYLE_TEXT_CENTER],
+            ];
+
+            $jenisCount = 0;
+            foreach ($kategoriList as $kat) {
+                $d = $byKat->get($kat->id_kategori);
+                $berat = $d ? (float) $d['berat'] : 0.0;
+                if ($berat > 0) {
+                    $jenisCount++;
+                    $colSums[$kat->id_kategori] += $berat;
+                    $dataRow[] = ['v' => $berat, 's' => Xlsx::STYLE_DEC_RIGHT];
+                } else {
+                    $dataRow[] = ['v' => '', 's' => Xlsx::STYLE_TEXT_CENTER];
+                }
+            }
+
+            $statusCell = '-';
+            $statusStyle = Xlsx::STYLE_TEXT_CENTER;
+            if ((float) ($row->nominal ?? 0) > 0) {
+                if (!empty($row->is_locked)) {
+                    $rekLines = $row->rekening_transfer_lines ?? [];
+                    $statusCell = !empty($rekLines)
+                        ? "Sudah Ditransfer\n" . implode("\n", $rekLines)
+                        : 'Sudah Ditransfer';
+                    $statusStyle = Xlsx::STYLE_TEXT_WRAP_LEFT;
+                } else {
+                    $statusCell = !empty($row->status) ? $row->status : 'Belum Dipilih';
+                }
+            }
+
+            $dataRow[] = ['v' => $jenisCount, 's' => Xlsx::STYLE_TEXT_CENTER];
+            $dataRow[] = ['v' => (float) ($row->nominal ?? 0), 's' => Xlsx::STYLE_INT_BOLD_RIGHT];
+            $dataRow[] = ['v' => $statusCell, 's' => $statusStyle];
+            $dataRow[] = ['v' => (float) ($row->saldo_tabungan ?? 0), 's' => Xlsx::STYLE_INT_RIGHT];
+            $rows[] = $dataRow;
+        }
+
+        if (count($data['items']) === 0) {
+            $rows[] = [['v' => 'Tidak ada data untuk periode ini', 's' => Xlsx::STYLE_TEXT_CENTER, 'colspan' => $colCount]];
+        } else {
+            $totalRow = [
+                ['v' => 'TOTAL KESELURUHAN', 's' => Xlsx::STYLE_TOTAL_CENTER, 'colspan' => 3],
+            ];
+            foreach ($kategoriList as $kat) {
+                $sum = $colSums[$kat->id_kategori];
+                $totalRow[] = $sum > 0
+                    ? ['v' => $sum, 's' => Xlsx::STYLE_TOTAL_DEC_RIGHT]
+                    : ['v' => '', 's' => Xlsx::STYLE_TOTAL_CENTER];
+            }
+            $totalRow[] = ['v' => '', 's' => Xlsx::STYLE_TOTAL_CENTER];
+            $totalRow[] = ['v' => (float) ($data['totalHasilBulanIni'] ?? 0), 's' => Xlsx::STYLE_TOTAL_INT_RIGHT];
+            $totalRow[] = ['v' => '', 's' => Xlsx::STYLE_TOTAL_CENTER];
+            $totalRow[] = ['v' => (float) ($data['totalTabunganSemua'] ?? 0), 's' => Xlsx::STYLE_TOTAL_INT_RIGHT];
+            $rows[] = $totalRow;
+        }
+
+        return [$rows, $widths];
     }
 }
 

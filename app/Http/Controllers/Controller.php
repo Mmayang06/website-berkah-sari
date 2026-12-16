@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\SimpleXlsxWriter as Xlsx;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -30,12 +31,34 @@ abstract class Controller
                     $table->string('no_rekening', 100)->nullable()->after('tipe');
                 });
             }
+            if (!Schema::hasColumn('lingkungan', 'bank_rekening')) {
+                Schema::table('lingkungan', function (Blueprint $table) {
+                    $table->string('bank_rekening', 60)->nullable()->after('no_rekening');
+                });
+            }
+            if (!Schema::hasColumn('lingkungan', 'atas_nama_rekening')) {
+                Schema::table('lingkungan', function (Blueprint $table) {
+                    $table->string('atas_nama_rekening', 100)->nullable()->after('bank_rekening');
+                });
+            }
         }
 
-        if (Schema::hasTable('tabungan_lingkungan') && !Schema::hasColumn('tabungan_lingkungan', 'no_rekening')) {
-            Schema::table('tabungan_lingkungan', function (Blueprint $table) {
-                $table->string('no_rekening', 100)->nullable()->after('status');
-            });
+        if (Schema::hasTable('tabungan_lingkungan')) {
+            if (!Schema::hasColumn('tabungan_lingkungan', 'no_rekening')) {
+                Schema::table('tabungan_lingkungan', function (Blueprint $table) {
+                    $table->string('no_rekening', 100)->nullable()->after('status');
+                });
+            }
+            if (!Schema::hasColumn('tabungan_lingkungan', 'bank_rekening')) {
+                Schema::table('tabungan_lingkungan', function (Blueprint $table) {
+                    $table->string('bank_rekening', 60)->nullable()->after('no_rekening');
+                });
+            }
+            if (!Schema::hasColumn('tabungan_lingkungan', 'atas_nama_rekening')) {
+                Schema::table('tabungan_lingkungan', function (Blueprint $table) {
+                    $table->string('atas_nama_rekening', 100)->nullable()->after('bank_rekening');
+                });
+            }
         }
 
         if (!Schema::hasTable('pengaturan')) {
@@ -83,6 +106,33 @@ abstract class Controller
     protected function sqlPotonganSumExpr(string $hargaCol = 'ds.harga_total', string $persenCol = 'ds.persen_operasional'): string
     {
         return "ROUND(SUM(({$hargaCol}) * COALESCE({$persenCol}, 10) / 100), 0)";
+    }
+
+    protected function formatRekeningLines(?string $noRek, ?string $bank = null, ?string $atasNama = null): array
+    {
+        return array_values(array_filter([
+            trim((string) $noRek),
+            trim((string) $bank),
+            trim((string) $atasNama),
+        ], fn ($line) => $line !== ''));
+    }
+
+    protected function formatRekeningInline(?string $noRek, ?string $bank = null, ?string $atasNama = null): string
+    {
+        $noRek = trim((string) $noRek);
+        $bank = trim((string) $bank);
+        $atasNama = trim((string) $atasNama);
+
+        if ($bank !== '' || $atasNama !== '') {
+            $parts = array_filter([
+                $bank,
+                $noRek,
+                $atasNama !== '' ? "a.n. {$atasNama}" : '',
+            ], fn ($p) => $p !== '');
+            return implode(' ', $parts);
+        }
+
+        return $noRek;
     }
 
     /**
@@ -232,5 +282,20 @@ abstract class Controller
         }
 
         return "{$label} \"{$input}\" sudah terdaftar (sama dengan \"{$existing}\").";
+    }
+
+    protected function downloadXlsx(string $baseName, string $labelPeriode, array $rows, array $colWidths, string $sheetName)
+    {
+        $cleanLabel = preg_replace('/_+/', '_', str_replace([' ', '/', '(', ')', '-', ','], '_', $labelPeriode));
+        $filename = $baseName . '_' . trim((string) $cleanLabel, '_') . '.xlsx';
+        $binary = Xlsx::build($rows, $colWidths, $sheetName);
+
+        return response()->streamDownload(function () use ($binary) {
+            echo $binary;
+        }, $filename, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Content-Disposition' => "attachment; filename=\"{$filename}\"",
+            'Cache-Control' => 'max-age=0',
+        ]);
     }
 }

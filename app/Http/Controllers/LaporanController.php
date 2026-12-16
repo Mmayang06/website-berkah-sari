@@ -103,6 +103,72 @@ class LaporanController extends Controller
         );
     }
 
+    private function fetchTabunganByLingkungan($items, array $slots)
+    {
+        if (!Schema::hasTable('tabungan_lingkungan')) {
+            return collect();
+        }
+
+        $lingkIds = $items->pluck('id_lingkungan')
+            ->filter(fn ($id) => (int) $id > 0)
+            ->unique()
+            ->values();
+
+        if ($lingkIds->isEmpty()) {
+            return collect();
+        }
+
+        return DB::table('tabungan_lingkungan')
+            ->whereIn('id_lingkungan', $lingkIds)
+            ->where(function ($q) use ($slots) {
+                foreach ($slots as $slot) {
+                    $q->orWhere(function ($sub) use ($slot) {
+                        $sub->where('tahun', $slot['tahun'])->where('bulan', $slot['bulan']);
+                    });
+                }
+            })
+            ->orderByDesc('updated_at')
+            ->get()
+            ->groupBy('id_lingkungan');
+    }
+
+    private function attachRekeningInfo(object $item, $tbRows): void
+    {
+        $tfRow = $tbRows->firstWhere('status', 'Ditransfer');
+        $statuses = $tbRows->pluck('status')->filter()->unique()->values();
+
+        if ($tfRow) {
+            $rekLines = $this->formatRekeningLines(
+                $tfRow->no_rekening ?? $item->no_rekening ?? null,
+                $tfRow->bank_rekening ?? $item->bank_rekening ?? null,
+                $tfRow->atas_nama_rekening ?? $item->atas_nama_rekening ?? null
+            );
+            $item->rekening_lines = !empty($rekLines) ? $rekLines : ['Ditransfer'];
+            $item->rekening_is_account = !empty($rekLines);
+        } elseif ($statuses->isNotEmpty()) {
+            $item->rekening_lines = [$statuses->implode(' / ')];
+            $item->rekening_is_account = false;
+        } else {
+            $rekLines = $this->formatRekeningLines(
+                $item->no_rekening ?? null,
+                $item->bank_rekening ?? null,
+                $item->atas_nama_rekening ?? null
+            );
+            if (!empty($rekLines)) {
+                $item->rekening_lines = $rekLines;
+                $item->rekening_is_account = true;
+            } elseif (($item->tipe_nasabah ?? 'lingkungan') === 'individu') {
+                $item->rekening_lines = ['Individual'];
+                $item->rekening_is_account = false;
+            } else {
+                $item->rekening_lines = ['-'];
+                $item->rekening_is_account = false;
+            }
+        }
+
+        $item->rekening_text = implode("\n", $item->rekening_lines);
+    }
+
     private function getLaporanSetoranData($kelompok, $params)
     {
         $this->ensureAppSchema();
@@ -113,18 +179,22 @@ class LaporanController extends Controller
         if ($tipe === 'triwulan') {
             [$s1, $s2, $s3] = $params['periodSlots'];
 
-            $query = DB::table('setoran_sampah as s')
-                ->join('donatur as d', 's.id_donatur', '=', 'd.id_donatur')
-                ->leftJoin('lingkungan as l', 'd.id_lingkungan', '=', 'l.id_lingkungan')
-                ->join('detail_setoran as ds', 's.id_setoran', '=', 'ds.id_setoran')
-                ->join('kategori_sampah as k', 'ds.id_kategori', '=', 'k.id_kategori')
-                ->where('k.kelompok', $kelompok);
+            $baseQuery = function () use ($kelompok, $params, $lingkungan) {
+                $q = DB::table('setoran_sampah as s')
+                    ->join('donatur as d', 's.id_donatur', '=', 'd.id_donatur')
+                    ->leftJoin('lingkungan as l', 'd.id_lingkungan', '=', 'l.id_lingkungan')
+                    ->join('detail_setoran as ds', 's.id_setoran', '=', 'ds.id_setoran')
+                    ->join('kategori_sampah as k', 'ds.id_kategori', '=', 'k.id_kategori')
+                    ->where('k.kelompok', $kelompok);
 
-            $this->applyPeriodFilter($query, 's.tanggal', $params);
+                $this->applyPeriodFilter($q, 's.tanggal', $params);
 
-            if (!empty($lingkungan)) {
-                $query->where('l.nama_lingkungan', $lingkungan);
-            }
+                if (!empty($lingkungan)) {
+                    $q->where('l.nama_lingkungan', $lingkungan);
+                }
+
+                return $q;
+            };
 
             $slotCols = [];
             foreach ([$s1, $s2, $s3] as $idx => $slot) {
@@ -135,24 +205,34 @@ class LaporanController extends Controller
                 $slotCols[] = DB::raw("SUM(CASE WHEN {$cond} THEN ds.total ELSE 0 END) as vol_{$n}");
             }
 
-            $items = $query->select(array_merge([
-                DB::raw('COALESCE(l.nama_lingkungan, d.nama_donatur, "-") as nama_lingkungan'),
-                'k.id_kategori',
-                'k.jenis as jenis_sampah',
-                'k.satuan',
+            $nasabahExpr = 'COALESCE(l.nama_lingkungan, d.nama_donatur, "-")';
+
+            $items = $baseQuery()->select(array_merge([
+                DB::raw('COALESCE(l.id_lingkungan, 0) as id_lingkungan'),
+                DB::raw("{$nasabahExpr} as nama_lingkungan"),
+                DB::raw('COALESCE(l.tipe, "lingkungan") as tipe_nasabah'),
+                'l.no_rekening',
+                'l.bank_rekening',
+                'l.atas_nama_rekening',
             ], $slotCols, [
                 DB::raw('SUM(ds.harga_total) as total_nilai'),
                 DB::raw('SUM(ds.total) as total_berat'),
                 DB::raw($this->sqlPotonganSumExpr('ds.harga_total', 'ds.persen_operasional') . ' as potongan_ops'),
                 DB::raw('MIN(CASE WHEN ds.harga_total > 0 THEN COALESCE(ds.persen_operasional, 10) END) as min_persen'),
                 DB::raw('MAX(CASE WHEN ds.harga_total > 0 THEN COALESCE(ds.persen_operasional, 10) END) as max_persen'),
-                DB::raw('MIN(CASE WHEN ds.harga_total > 0 AND ds.total > 0 THEN ROUND((ds.harga_total * (100 - COALESCE(ds.persen_operasional, 10)) / 100) / ds.total, 0) END) as min_harga_nett'),
-                DB::raw('MAX(CASE WHEN ds.harga_total > 0 AND ds.total > 0 THEN ROUND((ds.harga_total * (100 - COALESCE(ds.persen_operasional, 10)) / 100) / ds.total, 0) END) as max_harga_nett'),
             ]))
-            ->groupBy(DB::raw('COALESCE(l.nama_lingkungan, d.nama_donatur, "-")'), 'k.id_kategori', 'k.jenis', 'k.satuan')
+            ->groupBy(
+                DB::raw('COALESCE(l.id_lingkungan, 0)'),
+                DB::raw($nasabahExpr),
+                DB::raw('COALESCE(l.tipe, "lingkungan")'),
+                'l.no_rekening',
+                'l.bank_rekening',
+                'l.atas_nama_rekening'
+            )
             ->orderBy('nama_lingkungan', 'asc')
-            ->orderBy('k.jenis', 'asc')
             ->get();
+
+            $tabunganByLingk = $this->fetchTabunganByLingkungan($items, $params['periodSlots']);
 
             $persenValues = collect();
             foreach ($items as $item) {
@@ -163,18 +243,9 @@ class LaporanController extends Controller
                 $item->vol_2 = (float) $item->vol_2;
                 $item->vol_3 = (float) $item->vol_3;
                 $item->dana_bersih = $item->bulan_1 + $item->bulan_2 + $item->bulan_3;
-                $item->harga_nett = ((float) $item->total_berat > 0 && $item->dana_bersih > 0)
-                    ? round($item->dana_bersih / (float) $item->total_berat, 0)
-                    : 0;
-                if ($item->min_harga_nett !== null) {
-                    $minH = (float) $item->min_harga_nett;
-                    $maxH = (float) $item->max_harga_nett;
-                    $item->harga_nett_label = abs($minH - $maxH) < 1
-                        ? 'Rp ' . number_format($minH, 0, ',', '.')
-                        : 'Rp ' . number_format($minH, 0, ',', '.') . '–' . number_format($maxH, 0, ',', '.');
-                } else {
-                    $item->harga_nett_label = '-';
-                }
+
+                $this->attachRekeningInfo($item, $tabunganByLingk->get((int) $item->id_lingkungan, collect()));
+
                 if ($item->min_persen !== null) {
                     $persenValues->push($item->min_persen);
                     $persenValues->push($item->max_persen);
@@ -212,7 +283,12 @@ class LaporanController extends Controller
                 's.id_setoran',
                 's.tanggal',
                 'd.nama_donatur',
+                DB::raw('COALESCE(l.id_lingkungan, 0) as id_lingkungan'),
                 DB::raw('COALESCE(l.nama_lingkungan, d.nama_donatur, "-") as nama_lingkungan'),
+                DB::raw('COALESCE(l.tipe, "lingkungan") as tipe_nasabah'),
+                'l.no_rekening',
+                'l.bank_rekening',
+                'l.atas_nama_rekening',
                 'k.jenis as jenis_sampah',
                 'k.satuan',
                 'ds.total as berat',
@@ -222,9 +298,14 @@ class LaporanController extends Controller
                 'ds.id_penyetoran',
                 'p.nama_pengepul as nama_mitra'
             )
+            ->orderBy('nama_lingkungan', 'asc')
             ->orderBy('s.tanggal', 'desc')
             ->orderBy('s.id_setoran', 'desc')
             ->get();
+
+            $tabunganByLingk = $this->fetchTabunganByLingkungan($items, [
+                ['tahun' => $params['tahun'], 'bulan' => $params['bulan']],
+            ]);
 
             $persenValues = collect();
             foreach ($items as $item) {
@@ -235,20 +316,44 @@ class LaporanController extends Controller
                 $item->harga_nett = ($hasVal && (float) $item->berat > 0)
                     ? round($item->dana_bersih / (float) $item->berat, 0)
                     : 0;
+                $this->attachRekeningInfo($item, $tabunganByLingk->get((int) $item->id_lingkungan, collect()));
                 if ($hasVal) {
                     $persenValues->push($item->persen_operasional);
                 }
             }
 
+            $groupedItems = $this->groupSetoranByNasabah($items);
+
             $totalBerat = $items->sum('berat');
             $totalNilai = $items->sum('total_nilai');
             $potonganOperasional = (float) $items->sum('potongan_ops');
             $totalDanaBersih = (float) $items->sum('dana_bersih');
-            $totalDonatur = $items->pluck('nama_lingkungan')->unique()->count();
+            $totalDonatur = $groupedItems->count();
             $persenPeriode = $this->describePeriodPersen($persenValues, $activePersen);
 
-            return compact('items', 'totalBerat', 'totalNilai', 'potonganOperasional', 'totalDanaBersih', 'totalDonatur', 'persenPeriode', 'activePersen');
+            return compact('items', 'groupedItems', 'totalBerat', 'totalNilai', 'potonganOperasional', 'totalDanaBersih', 'totalDonatur', 'persenPeriode', 'activePersen');
         }
+    }
+
+    private function groupSetoranByNasabah($items)
+    {
+        return collect($items)
+            ->groupBy(fn ($item) => ((int) ($item->id_lingkungan ?? 0)) . '|' . ($item->nama_lingkungan ?? '-'))
+            ->map(function ($rows) {
+                $first = $rows->first();
+                return (object) [
+                    'id_lingkungan' => (int) ($first->id_lingkungan ?? 0),
+                    'nama_lingkungan' => $first->nama_lingkungan ?? '-',
+                    'tipe_nasabah' => $first->tipe_nasabah ?? 'lingkungan',
+                    'rekening_lines' => $first->rekening_lines ?? ['-'],
+                    'rekening_is_account' => $first->rekening_is_account ?? false,
+                    'rekening_text' => $first->rekening_text ?? '-',
+                    'rows' => $rows->values(),
+                    'total_berat' => (float) $rows->sum('berat'),
+                    'dana_bersih' => (float) $rows->sum('dana_bersih'),
+                ];
+            })
+            ->values();
     }
 
     private function getLaporanOperasionalData($params)
@@ -424,26 +529,10 @@ class LaporanController extends Controller
         );
     }
 
-    private function downloadXlsx(string $baseName, string $labelPeriode, array $rows, array $colWidths, string $sheetName)
-    {
-        $cleanLabel = preg_replace('/_+/', '_', str_replace([' ', '/', '(', ')', '-', ','], '_', $labelPeriode));
-        $filename = $baseName . '_' . trim((string) $cleanLabel, '_') . '.xlsx';
-        $binary = Xlsx::build($rows, $colWidths, $sheetName);
-
-        return response()->streamDownload(function () use ($binary) {
-            echo $binary;
-        }, $filename, [
-            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-            'Content-Disposition' => "attachment; filename=\"{$filename}\"",
-            'Cache-Control' => 'max-age=0',
-        ]);
-    }
-
     private function buildSetoranExportRows(string $title, string $unitHeader, array $params, array $data): array
     {
         $isTriwulan = $params['tipe'] === 'triwulan';
-        $unitShort = $unitHeader === 'Berat (kg)' ? 'kg' : 'L';
-        $colCount = $isTriwulan ? 12 : 7;
+        $colCount = $isTriwulan ? 7 : 8;
         $rows = [
             [['v' => $title, 's' => Xlsx::STYLE_TITLE, 'colspan' => $colCount]],
             [['v' => 'Periode: ' . $params['labelPeriode'], 's' => Xlsx::STYLE_SUBTITLE, 'colspan' => $colCount]],
@@ -451,37 +540,26 @@ class LaporanController extends Controller
         ];
 
         if ($isTriwulan) {
-            $headerRow = [
+            $rows[] = [
                 ['v' => 'No', 's' => Xlsx::STYLE_HEADER],
                 ['v' => 'Nama Nasabah', 's' => Xlsx::STYLE_HEADER],
-                ['v' => 'Jenis', 's' => Xlsx::STYLE_HEADER],
-                ['v' => $params['namaBulan'][0] . " ({$unitShort})", 's' => Xlsx::STYLE_HEADER],
                 ['v' => $params['namaBulan'][0] . ' (Rp)', 's' => Xlsx::STYLE_HEADER],
-                ['v' => $params['namaBulan'][1] . " ({$unitShort})", 's' => Xlsx::STYLE_HEADER],
                 ['v' => $params['namaBulan'][1] . ' (Rp)', 's' => Xlsx::STYLE_HEADER],
-                ['v' => $params['namaBulan'][2] . " ({$unitShort})", 's' => Xlsx::STYLE_HEADER],
                 ['v' => $params['namaBulan'][2] . ' (Rp)', 's' => Xlsx::STYLE_HEADER],
-                ['v' => 'Harga (Rp)', 's' => Xlsx::STYLE_HEADER],
-                ['v' => "Total ({$unitShort})", 's' => Xlsx::STYLE_HEADER],
-                ['v' => 'Total (Rp)', 's' => Xlsx::STYLE_HEADER],
+                ['v' => 'Jumlah (Rp)', 's' => Xlsx::STYLE_HEADER],
+                ['v' => 'Rekening / Keterangan', 's' => Xlsx::STYLE_HEADER],
             ];
-            $widths = [6, 22, 16, 14, 16, 14, 16, 14, 16, 16, 14, 18];
-            $rows[] = $headerRow;
+            $widths = [6, 26, 16, 16, 16, 18, 28];
 
             foreach ($data['items'] as $i => $row) {
                 $rows[] = [
                     ['v' => $i + 1, 's' => Xlsx::STYLE_TEXT_CENTER],
                     ['v' => $row->nama_lingkungan, 's' => Xlsx::STYLE_TEXT_LEFT],
-                    ['v' => $row->jenis_sampah, 's' => Xlsx::STYLE_TEXT_LEFT],
-                    ['v' => (float) $row->vol_1, 's' => Xlsx::STYLE_DEC_RIGHT],
                     ['v' => (float) $row->bulan_1, 's' => Xlsx::STYLE_INT_RIGHT],
-                    ['v' => (float) $row->vol_2, 's' => Xlsx::STYLE_DEC_RIGHT],
                     ['v' => (float) $row->bulan_2, 's' => Xlsx::STYLE_INT_RIGHT],
-                    ['v' => (float) $row->vol_3, 's' => Xlsx::STYLE_DEC_RIGHT],
                     ['v' => (float) $row->bulan_3, 's' => Xlsx::STYLE_INT_RIGHT],
-                    ['v' => (float) ($row->harga_nett ?? 0), 's' => Xlsx::STYLE_INT_RIGHT],
-                    ['v' => (float) $row->total_berat, 's' => Xlsx::STYLE_DEC_RIGHT],
                     ['v' => (float) $row->dana_bersih, 's' => Xlsx::STYLE_INT_BOLD_RIGHT],
+                    ['v' => $row->rekening_text ?? '-', 's' => Xlsx::STYLE_TEXT_WRAP_LEFT],
                 ];
             }
 
@@ -489,16 +567,12 @@ class LaporanController extends Controller
                 $rows[] = [['v' => 'Tidak ada data untuk periode ini', 's' => Xlsx::STYLE_TEXT_CENTER, 'colspan' => $colCount]];
             } else {
                 $rows[] = [
-                    ['v' => 'TOTAL', 's' => Xlsx::STYLE_TOTAL_CENTER, 'colspan' => 3],
-                    ['v' => (float) $data['items']->sum('vol_1'), 's' => Xlsx::STYLE_TOTAL_DEC_RIGHT],
+                    ['v' => 'TOTAL', 's' => Xlsx::STYLE_TOTAL_CENTER, 'colspan' => 2],
                     ['v' => (float) $data['items']->sum('bulan_1'), 's' => Xlsx::STYLE_TOTAL_INT_RIGHT],
-                    ['v' => (float) $data['items']->sum('vol_2'), 's' => Xlsx::STYLE_TOTAL_DEC_RIGHT],
                     ['v' => (float) $data['items']->sum('bulan_2'), 's' => Xlsx::STYLE_TOTAL_INT_RIGHT],
-                    ['v' => (float) $data['items']->sum('vol_3'), 's' => Xlsx::STYLE_TOTAL_DEC_RIGHT],
                     ['v' => (float) $data['items']->sum('bulan_3'), 's' => Xlsx::STYLE_TOTAL_INT_RIGHT],
-                    ['v' => '', 's' => Xlsx::STYLE_TOTAL_CENTER],
-                    ['v' => (float) $data['totalBerat'], 's' => Xlsx::STYLE_TOTAL_DEC_RIGHT],
                     ['v' => (float) $data['totalDanaBersih'], 's' => Xlsx::STYLE_TOTAL_INT_RIGHT],
+                    ['v' => '', 's' => Xlsx::STYLE_TOTAL_CENTER],
                 ];
             }
 
@@ -507,29 +581,51 @@ class LaporanController extends Controller
 
         $rows[] = [
             ['v' => 'No', 's' => Xlsx::STYLE_HEADER],
-            ['v' => 'Tanggal', 's' => Xlsx::STYLE_HEADER],
             ['v' => 'Nama Nasabah', 's' => Xlsx::STYLE_HEADER],
+            ['v' => 'Tanggal', 's' => Xlsx::STYLE_HEADER],
             ['v' => 'Jenis', 's' => Xlsx::STYLE_HEADER],
             ['v' => $unitHeader, 's' => Xlsx::STYLE_HEADER],
             ['v' => 'Harga (Rp)', 's' => Xlsx::STYLE_HEADER],
             ['v' => 'Total (Rp)', 's' => Xlsx::STYLE_HEADER],
+            ['v' => 'Rekening / Keterangan', 's' => Xlsx::STYLE_HEADER],
         ];
 
-        $widths = [6, 14, 24, 18, 16, 16, 18];
+        $widths = [6, 24, 14, 18, 16, 16, 18, 28];
+        $grouped = $data['groupedItems'] ?? $this->groupSetoranByNasabah($data['items']);
 
-        foreach ($data['items'] as $i => $row) {
-            $rows[] = [
-                ['v' => $i + 1, 's' => Xlsx::STYLE_TEXT_CENTER],
-                ['v' => Carbon::parse($row->tanggal)->format('d/m/Y'), 's' => Xlsx::STYLE_TEXT_CENTER],
-                ['v' => $row->nama_lingkungan, 's' => Xlsx::STYLE_TEXT_LEFT],
-                ['v' => $row->jenis_sampah, 's' => Xlsx::STYLE_TEXT_LEFT],
-                ['v' => (float) $row->berat, 's' => Xlsx::STYLE_DEC_RIGHT],
-                ['v' => (float) ($row->harga_nett ?? 0), 's' => Xlsx::STYLE_INT_RIGHT],
-                ['v' => (float) $row->dana_bersih, 's' => Xlsx::STYLE_INT_BOLD_RIGHT],
-            ];
+        foreach ($grouped as $gIdx => $group) {
+            $detailCount = count($group->rows);
+            $hasSubtotal = $detailCount > 1;
+            $span = $detailCount + ($hasSubtotal ? 1 : 0);
+
+            foreach ($group->rows as $rIdx => $row) {
+                $excelRow = [];
+                if ($rIdx === 0) {
+                    $excelRow[] = ['v' => $gIdx + 1, 's' => Xlsx::STYLE_TEXT_CENTER, 'rowspan' => $span];
+                    $excelRow[] = ['v' => $group->nama_lingkungan, 's' => Xlsx::STYLE_TEXT_BOLD_LEFT, 'rowspan' => $span];
+                }
+                $excelRow[] = ['v' => Carbon::parse($row->tanggal)->format('d/m/Y'), 's' => Xlsx::STYLE_TEXT_CENTER];
+                $excelRow[] = ['v' => $row->jenis_sampah, 's' => Xlsx::STYLE_TEXT_LEFT];
+                $excelRow[] = ['v' => (float) $row->berat, 's' => Xlsx::STYLE_DEC_RIGHT];
+                $excelRow[] = ['v' => (float) ($row->harga_nett ?? 0), 's' => Xlsx::STYLE_INT_RIGHT];
+                $excelRow[] = ['v' => (float) $row->dana_bersih, 's' => Xlsx::STYLE_INT_BOLD_RIGHT];
+                if ($rIdx === 0) {
+                    $excelRow[] = ['v' => $group->rekening_text ?? '-', 's' => Xlsx::STYLE_TEXT_WRAP_LEFT, 'rowspan' => $span];
+                }
+                $rows[] = $excelRow;
+            }
+
+            if ($hasSubtotal) {
+                $rows[] = [
+                    ['v' => 'Subtotal (' . $detailCount . ' setoran)', 's' => Xlsx::STYLE_INFO_LABEL, 'colspan' => 2],
+                    ['v' => (float) $group->total_berat, 's' => Xlsx::STYLE_TOTAL_DEC_RIGHT],
+                    ['v' => '', 's' => Xlsx::STYLE_INFO_LABEL],
+                    ['v' => (float) $group->dana_bersih, 's' => Xlsx::STYLE_TOTAL_INT_RIGHT],
+                ];
+            }
         }
 
-        if (count($data['items']) === 0) {
+        if (count($grouped) === 0) {
             $rows[] = [['v' => 'Tidak ada data untuk periode ini', 's' => Xlsx::STYLE_TEXT_CENTER, 'colspan' => $colCount]];
         } else {
             $rows[] = [
@@ -537,6 +633,7 @@ class LaporanController extends Controller
                 ['v' => (float) $data['totalBerat'], 's' => Xlsx::STYLE_TOTAL_DEC_RIGHT],
                 ['v' => '', 's' => Xlsx::STYLE_TOTAL_CENTER],
                 ['v' => (float) $data['totalDanaBersih'], 's' => Xlsx::STYLE_TOTAL_INT_RIGHT],
+                ['v' => '', 's' => Xlsx::STYLE_TOTAL_CENTER],
             ];
         }
 
@@ -725,7 +822,7 @@ class LaporanController extends Controller
             ->where('t.tahun', $tahun)
             ->where('t.status', 'Ditransfer')
             ->where('t.nominal', '>', 0)
-            ->select('t.nominal', 't.updated_at', 't.no_rekening', 'l.nama_lingkungan')
+            ->select('t.nominal', 't.updated_at', 't.no_rekening', 't.bank_rekening', 't.atas_nama_rekening', 'l.nama_lingkungan')
             ->get();
 
         $mutasi = [];
@@ -761,7 +858,12 @@ class LaporanController extends Controller
 
         foreach ($transferBulanIni as $item) {
             $tglTf = $item->updated_at ? date('Y-m-d', strtotime($item->updated_at)) : $tglAkhirBulan;
-            $rekInfo = !empty($item->no_rekening) ? " (Rek: {$item->no_rekening})" : '';
+            $rekFormatted = $this->formatRekeningInline(
+                $item->no_rekening ?? null,
+                $item->bank_rekening ?? null,
+                $item->atas_nama_rekening ?? null
+            );
+            $rekInfo = $rekFormatted !== '' ? " (Rek: {$rekFormatted})" : '';
             $mutasi[] = [
                 'tanggal' => $tglTf,
                 'keterangan' => "Transfer Dana Nasabah ke {$item->nama_lingkungan}{$rekInfo}",

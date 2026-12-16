@@ -35,14 +35,17 @@
 
 <div class="table-card-custom">
     <div class="table-header-control">
-        <div class="table-search-box">
-            <i class="bi bi-search table-search-icon"></i>
-            <input type="text" class="table-search-input" placeholder="Cari nama nasabah..." id="searchTabungan">
-        </div>
-        <div class="d-flex align-items-center gap-2">
-            <span class="text-muted small">
-                Periode: <strong>{{ $namaBulan }} {{ $tahun }}</strong>
-            </span>
+        <h6 class="tbl-title"><i class="fas fa-wallet"></i> Penyaluran &amp; Tabungan ({{ $namaBulan }} {{ $tahun }})</h6>
+        <div class="d-flex gap-2 flex-wrap">
+            <div class="table-search-box">
+                <i class="bi bi-search table-search-icon"></i>
+                <input type="text" class="table-search-input" placeholder="Cari nama nasabah..." id="searchTabungan">
+            </div>
+            <a href="{{ route('ketua.tabungan-lingkungan.export', ['p_bulan' => $bulan, 'p_tahun' => $tahun, 'p_tipe' => $tipeFilter ?? '']) }}"
+               class="btn-table-action"
+               title="Unduh Excel format matrix per jenis sampah">
+                <i class="fas fa-file-excel text-success"></i> Unduh Excel
+            </a>
         </div>
     </div>
 
@@ -53,16 +56,19 @@
                     <th style="width: 40px;">No</th>
                     <th>Nama Nasabah</th>
                     <th>Tipe</th>
-                    <th>Volume / Berat</th>
-                    <th>Hasil Bulan Ini</th>
-                    <th style="min-width: 140px;">Status Penyaluran</th>
-                    <th>Total Tabungan</th>
+                    <th class="text-end">Berat (kg)</th>
+                    <th class="text-end">Jelantah (L)</th>
+                    <th class="text-end">Hasil Bulan Ini</th>
+                    <th class="text-end">Sudah Ditransfer</th>
+                    <th style="min-width: 155px;">Status Penyaluran</th>
+                    <th class="text-end">Total Tabungan</th>
                 </tr>
             </thead>
             <tbody>
                 @forelse($items as $i => $row)
                     @php
                         $isContributor = $row->berat > 0 || ($row->liter ?? 0) > 0 || $row->nominal > 0 || $row->saldo_tabungan > 0;
+                        $rekTooltip = !empty($row->rekening_transfer_lines) ? 'Rek: ' . implode(' - ', $row->rekening_transfer_lines) : 'Seluruh hasil periode ini sudah ditransfer';
                     @endphp
                     <tr style="{{ $isContributor ? 'background-color: #eef8ef;' : 'color: #8f9e96;' }}">
                         <td style="{{ $isContributor ? 'box-shadow: inset 4px 0 0 #348E38; font-weight: 700; color: var(--dark);' : '' }}">{{ $i + 1 }}</td>
@@ -74,33 +80,24 @@
                                 <span class="badge-table success">Lingkungan</span>
                             @endif
                         </td>
-                        <td style="{{ $isContributor ? 'font-weight: 600; color: var(--dark);' : '' }}">
-                            <div>{{ number_format($row->berat, 2, ',', '.') }} kg</div>
-                            @if(($row->liter ?? 0) > 0)
-                                <div style="font-size: 0.72rem; font-weight: 500; color: #5f7167;">
-                                    + {{ number_format($row->liter, 2, ',', '.') }} Liter
-                                </div>
-                            @endif
+                        <td class="text-end text-nowrap" style="{{ $isContributor ? 'font-weight: 600; color: var(--dark);' : '' }}">
+                            {{ $row->berat > 0 ? number_format($row->berat, 2, ',', '.') . ' kg' : '-' }}
                         </td>
-                        <td style="{{ $isContributor ? 'font-weight: 700; color: var(--dark);' : '' }}">
-                            Rp {{ number_format($row->nominal, 0, ',', '.') }}
-                            @if($row->sudah_ditransfer > 0 && $row->sisa_belum_transfer > 0)
-                                <div style="font-size: 0.72rem; font-weight: 500; color: #5f7167;">
-                                    Sudah ditransfer Rp {{ number_format($row->sudah_ditransfer, 0, ',', '.') }} &bull; Baru Rp {{ number_format($row->sisa_belum_transfer, 0, ',', '.') }}
-                                </div>
-                            @endif
+                        <td class="text-end text-nowrap" style="{{ $isContributor ? 'font-weight: 600; color: var(--dark);' : '' }}">
+                            {{ ($row->liter ?? 0) > 0 ? number_format($row->liter, 2, ',', '.') . ' L' : '-' }}
+                        </td>
+                        <td class="text-end text-nowrap" style="{{ $isContributor ? 'font-weight: 700; color: var(--dark);' : '' }}">
+                            {{ $row->nominal > 0 ? 'Rp ' . number_format($row->nominal, 0, ',', '.') : 'Rp 0' }}
+                        </td>
+                        <td class="text-end text-nowrap" style="{{ $row->sudah_ditransfer > 0 ? 'font-weight: 600; color: #1d4ed8;' : '' }}">
+                            {{ $row->sudah_ditransfer > 0 ? 'Rp ' . number_format($row->sudah_ditransfer, 0, ',', '.') : '-' }}
                         </td>
                         <td>
                             @if($row->nominal > 0)
                                 @if($row->is_locked)
-                                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle" style="background-color: #e8f1ff; color: #1d4ed8; border-color: #bfdbfe !important; font-size: 0.78rem; font-weight: 600; padding: 5px 10px;" title="Seluruh hasil periode ini sudah ditransfer (terkunci kecuali ada setoran baru)">
+                                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle" style="background-color: #e8f1ff; color: #1d4ed8; border-color: #bfdbfe !important; font-size: 0.78rem; font-weight: 600; padding: 5px 10px;" title="{{ $rekTooltip }}">
                                         <i class="fas fa-lock me-1"></i>Sudah Ditransfer
                                     </span>
-                                    @if(!empty($row->no_rekening_transfer))
-                                        <div style="font-size: 0.72rem; font-weight: 500; color: #5f7167; margin-top: 4px;">
-                                            Rek: {{ $row->no_rekening_transfer }}
-                                        </div>
-                                    @endif
                                 @else
                                     <form action="{{ route('ketua.tabungan-lingkungan.update-status') }}" method="POST">
                                         @csrf
@@ -122,6 +119,8 @@
                                             data-nama="{{ $row->nama_lingkungan }}"
                                             data-nominal="Rp {{ number_format($row->sisa_belum_transfer, 0, ',', '.') }}"
                                             data-norek="{{ $row->no_rekening ?? '' }}"
+                                            data-bank="{{ $row->bank_rekening ?? '' }}"
+                                            data-atasnama="{{ $row->atas_nama_rekening ?? '' }}"
                                             class="form-select form-select-sm {{ $selectClass }}"
                                             style="border-radius: 6px; font-size: .85rem; width: 150px; cursor: pointer; background-color: #fff;"
                                             onchange="handleStatusChange(this)"
@@ -137,11 +136,11 @@
                                 <span class="text-muted">-</span>
                             @endif
                         </td>
-                        <td class="{{ $isContributor ? 'fw-bold text-success' : '' }}">Rp {{ number_format($row->saldo_tabungan, 0, ',', '.') }}</td>
+                        <td class="text-end text-nowrap {{ $isContributor ? 'fw-bold text-success' : '' }}">Rp {{ number_format($row->saldo_tabungan, 0, ',', '.') }}</td>
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="7" class="empty-ph">
+                        <td colspan="9" class="empty-ph">
                             Belum ada data nasabah.
                         </td>
                     </tr>
@@ -151,17 +150,12 @@
             <tfoot style="background: #F8FAF9; font-weight: 700; border-top: 2px solid rgba(15,66,41,0.1);">
                 <tr>
                     <td colspan="3" class="text-center">TOTAL KESELURUHAN</td>
-                    <td>
-                        <div>{{ number_format(collect($items)->sum('berat'), 2, ',', '.') }} kg</div>
-                        @if(collect($items)->sum('liter') > 0)
-                            <div style="font-size: 0.78rem; color: #5f7167;">
-                                + {{ number_format(collect($items)->sum('liter'), 2, ',', '.') }} Liter
-                            </div>
-                        @endif
-                    </td>
-                    <td>Rp {{ number_format($totalHasilBulanIni, 0, ',', '.') }}</td>
+                    <td class="text-end text-nowrap">{{ number_format(collect($items)->sum('berat'), 2, ',', '.') }} kg</td>
+                    <td class="text-end text-nowrap">{{ number_format(collect($items)->sum('liter'), 2, ',', '.') }} L</td>
+                    <td class="text-end text-nowrap">Rp {{ number_format($totalHasilBulanIni, 0, ',', '.') }}</td>
+                    <td class="text-end text-nowrap" style="color: #1d4ed8;">Rp {{ number_format($totalTransferBulanIni, 0, ',', '.') }}</td>
                     <td></td>
-                    <td class="text-success">Rp {{ number_format($totalTabunganSemua, 0, ',', '.') }}</td>
+                    <td class="text-end text-success text-nowrap">Rp {{ number_format($totalTabunganSemua, 0, ',', '.') }}</td>
                 </tr>
             </tfoot>
             @endif
@@ -201,9 +195,19 @@
                     <div class="fw-bold text-success" style="font-size: 1.05rem;" id="transferNominal">-</div>
                 </div>
 
+                <div class="mb-3">
+                    <label for="transferNoRekening" class="form-label-custom">Nomor Rekening <span class="text-danger">*</span></label>
+                    <input type="text" class="form-control-custom" id="transferNoRekening" name="no_rekening" placeholder="Contoh: 280-0030-679" maxlength="100" required>
+                </div>
+
+                <div class="mb-3">
+                    <label for="transferBankRekening" class="form-label-custom">Nama Bank <span class="text-danger">*</span></label>
+                    <input type="text" class="form-control-custom" id="transferBankRekening" name="bank_rekening" placeholder="Contoh: BCA / Mandiri / BRI / OCBC" maxlength="60" required>
+                </div>
+
                 <div class="mb-4">
-                    <label for="transferNoRekening" class="form-label-custom">Nomor Rekening Nasabah <span class="text-danger">*</span></label>
-                    <input type="text" class="form-control-custom" id="transferNoRekening" name="no_rekening" placeholder="Contoh: BCA 1234567890 a.n. Nama Nasabah" maxlength="100" required>
+                    <label for="transferAtasNamaRekening" class="form-label-custom">Atas Nama <span class="text-danger">*</span></label>
+                    <input type="text" class="form-control-custom" id="transferAtasNamaRekening" name="atas_nama_rekening" placeholder="Contoh: Maria Wattarman" maxlength="100" required>
                     <small class="text-muted d-block mt-1" style="font-size: .78rem;">
                         Setelah ditandai Ditransfer, status periode ini akan dikunci kecuali ada setoran baru.
                     </small>
@@ -231,6 +235,8 @@
             document.getElementById('transferNamaNasabah').textContent = selectEl.dataset.nama || '-';
             document.getElementById('transferNominal').textContent = selectEl.dataset.nominal || 'Rp 0';
             document.getElementById('transferNoRekening').value = selectEl.dataset.norek || '';
+            document.getElementById('transferBankRekening').value = selectEl.dataset.bank || '';
+            document.getElementById('transferAtasNamaRekening').value = selectEl.dataset.atasnama || '';
 
             if (transferModalEl && typeof bootstrap !== 'undefined') {
                 var modal = bootstrap.Modal.getInstance(transferModalEl) || new bootstrap.Modal(transferModalEl);
