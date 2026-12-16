@@ -83,27 +83,6 @@ class TabunganLingkunganController extends Controller
             ->get()
             ->groupBy('id_lingkungan');
 
-        $detailSetoran = DB::table('setoran_sampah as s')
-            ->join('donatur as d', 's.id_donatur', '=', 'd.id_donatur')
-            ->join('detail_setoran as ds', 's.id_setoran', '=', 'ds.id_setoran')
-            ->join('kategori_sampah as k', 'ds.id_kategori', '=', 'k.id_kategori')
-            ->whereYear('s.tanggal', $tahun)
-            ->whereMonth('s.tanggal', $bulan)
-            ->select(
-                'd.id_lingkungan',
-                'k.id_kategori',
-                'k.jenis',
-                'k.satuan',
-                'k.kelompok',
-                DB::raw('SUM(ds.total) as berat'),
-                DB::raw('SUM(ds.harga_total) as total_kotor'),
-                DB::raw($this->sqlPotonganSumExpr('ds.harga_total', 'ds.persen_operasional') . ' as potongan_ops')
-            )
-            ->groupBy('d.id_lingkungan', 'k.id_kategori', 'k.jenis', 'k.satuan', 'k.kelompok')
-            ->orderBy('k.jenis', 'asc')
-            ->get()
-            ->groupBy('id_lingkungan');
-
         $items = [];
         foreach ($daftar_lingkungan as $lingk) {
             $id = $lingk->id_lingkungan;
@@ -170,22 +149,6 @@ class TabunganLingkunganController extends Controller
                 $tfSource->atas_nama_rekening ?? null
             );
 
-            $detailJenis = $detailSetoran->get($id, collect())->map(function ($dRow) {
-                $bersih = max(0.0, (float) $dRow->total_kotor - (float) $dRow->potongan_ops);
-                $beratKat = (float) $dRow->berat;
-                $hargaNett = ($beratKat > 0 && $bersih > 0) ? round($bersih / $beratKat, 0) : 0;
-
-                return [
-                    'id_kategori' => (int) $dRow->id_kategori,
-                    'jenis' => $dRow->jenis,
-                    'satuan' => $dRow->satuan ?? 'kg',
-                    'kelompok' => $dRow->kelompok ?? 'Sampah',
-                    'berat' => $beratKat,
-                    'harga_nett' => $hargaNett,
-                    'dana_bersih' => $bersih,
-                ];
-            })->values()->all();
-
             $items[] = (object) [
                 'id_lingkungan' => $id,
                 'nama_lingkungan' => $lingk->nama_lingkungan,
@@ -194,7 +157,6 @@ class TabunganLingkunganController extends Controller
                 'bank_rekening' => $lingk->bank_rekening ?? '',
                 'atas_nama_rekening' => $lingk->atas_nama_rekening ?? '',
                 'rekening_transfer_lines' => $rekTransferLines,
-                'detail_jenis' => $detailJenis,
                 'donatur' => $donatur,
                 'berat' => $berat,
                 'liter' => $liter,
@@ -404,22 +366,15 @@ class TabunganLingkunganController extends Controller
     public function export(Request $request)
     {
         $data = $this->buildIndexData($request);
-        $kategoriList = DB::table('kategori_sampah')
-            ->select('id_kategori', 'jenis', 'satuan', 'kelompok')
-            ->orderBy('kelompok', 'asc')
-            ->orderBy('jenis', 'asc')
-            ->get();
-
-        [$rows, $widths] = $this->buildMatrixExportRows($data, $kategoriList);
+        [$rows, $widths] = $this->buildExportRows($data);
         $labelPeriode = "{$data['namaBulan']} {$data['tahun']}";
 
         return $this->downloadXlsx('Penyaluran_Tabungan_Nasabah', $labelPeriode, $rows, $widths, 'Penyaluran Nasabah');
     }
 
-    public function buildMatrixExportRows(array $data, $kategoriList): array
+    public function buildExportRows(array $data): array
     {
-        $kategoriList = collect($kategoriList);
-        $colCount = 7 + $kategoriList->count();
+        $colCount = 9;
         $labelPeriode = "{$data['namaBulan']} {$data['tahun']}";
         if (($data['tipeFilter'] ?? '') === 'lingkungan') {
             $labelPeriode .= ' (Lingkungan)';
@@ -428,53 +383,24 @@ class TabunganLingkunganController extends Controller
         }
 
         $rows = [
-            [['v' => 'REKAP PENIMBANGAN & PENYALURAN NASABAH SILIH ASIH', 's' => Xlsx::STYLE_TITLE, 'colspan' => $colCount]],
+            [['v' => 'REKAP PENYALURAN & TABUNGAN NASABAH SILIH ASIH', 's' => Xlsx::STYLE_TITLE, 'colspan' => $colCount]],
             [['v' => 'Periode: ' . $labelPeriode, 's' => Xlsx::STYLE_SUBTITLE, 'colspan' => $colCount]],
             [],
+            [
+                ['v' => 'No', 's' => Xlsx::STYLE_HEADER],
+                ['v' => 'Nama Nasabah', 's' => Xlsx::STYLE_HEADER],
+                ['v' => 'Tipe', 's' => Xlsx::STYLE_HEADER],
+                ['v' => 'Berat (kg)', 's' => Xlsx::STYLE_HEADER],
+                ['v' => 'Jelantah (L)', 's' => Xlsx::STYLE_HEADER],
+                ['v' => 'Hasil Bulan Ini (Rp)', 's' => Xlsx::STYLE_HEADER],
+                ['v' => 'Sudah Ditransfer (Rp)', 's' => Xlsx::STYLE_HEADER],
+                ['v' => 'Status Penyaluran', 's' => Xlsx::STYLE_HEADER],
+                ['v' => 'Total Tabungan (Rp)', 's' => Xlsx::STYLE_HEADER],
+            ],
         ];
-
-        $headerRow = [
-            ['v' => 'No', 's' => Xlsx::STYLE_HEADER],
-            ['v' => 'Nama Nasabah', 's' => Xlsx::STYLE_HEADER],
-            ['v' => 'Tipe', 's' => Xlsx::STYLE_HEADER],
-        ];
-        $widths = [6, 24, 13];
-        $colSums = [];
-
-        foreach ($kategoriList as $kat) {
-            $headerRow[] = ['v' => "{$kat->jenis} ({$kat->satuan})", 's' => Xlsx::STYLE_HEADER];
-            $widths[] = max(12, min(18, mb_strlen($kat->jenis) + 6));
-            $colSums[$kat->id_kategori] = 0.0;
-        }
-
-        $headerRow[] = ['v' => 'Jml Jenis', 's' => Xlsx::STYLE_HEADER];
-        $headerRow[] = ['v' => 'Hasil Bulan Ini (Rp)', 's' => Xlsx::STYLE_HEADER];
-        $headerRow[] = ['v' => 'Status Penyaluran', 's' => Xlsx::STYLE_HEADER];
-        $headerRow[] = ['v' => 'Total Tabungan (Rp)', 's' => Xlsx::STYLE_HEADER];
-        $widths = array_merge($widths, [10, 18, 24, 18]);
-        $rows[] = $headerRow;
+        $widths = [6, 24, 13, 14, 14, 18, 18, 28, 18];
 
         foreach ($data['items'] as $i => $row) {
-            $byKat = collect($row->detail_jenis ?? [])->keyBy('id_kategori');
-            $dataRow = [
-                ['v' => $i + 1, 's' => Xlsx::STYLE_TEXT_CENTER],
-                ['v' => $row->nama_lingkungan, 's' => Xlsx::STYLE_TEXT_LEFT],
-                ['v' => ($row->tipe ?? 'lingkungan') === 'individu' ? 'Individual' : 'Lingkungan', 's' => Xlsx::STYLE_TEXT_CENTER],
-            ];
-
-            $jenisCount = 0;
-            foreach ($kategoriList as $kat) {
-                $d = $byKat->get($kat->id_kategori);
-                $berat = $d ? (float) $d['berat'] : 0.0;
-                if ($berat > 0) {
-                    $jenisCount++;
-                    $colSums[$kat->id_kategori] += $berat;
-                    $dataRow[] = ['v' => $berat, 's' => Xlsx::STYLE_DEC_RIGHT];
-                } else {
-                    $dataRow[] = ['v' => '', 's' => Xlsx::STYLE_TEXT_CENTER];
-                }
-            }
-
             $statusCell = '-';
             $statusStyle = Xlsx::STYLE_TEXT_CENTER;
             if ((float) ($row->nominal ?? 0) > 0) {
@@ -489,30 +415,31 @@ class TabunganLingkunganController extends Controller
                 }
             }
 
-            $dataRow[] = ['v' => $jenisCount, 's' => Xlsx::STYLE_TEXT_CENTER];
-            $dataRow[] = ['v' => (float) ($row->nominal ?? 0), 's' => Xlsx::STYLE_INT_BOLD_RIGHT];
-            $dataRow[] = ['v' => $statusCell, 's' => $statusStyle];
-            $dataRow[] = ['v' => (float) ($row->saldo_tabungan ?? 0), 's' => Xlsx::STYLE_INT_RIGHT];
-            $rows[] = $dataRow;
+            $rows[] = [
+                ['v' => $i + 1, 's' => Xlsx::STYLE_TEXT_CENTER],
+                ['v' => $row->nama_lingkungan, 's' => Xlsx::STYLE_TEXT_LEFT],
+                ['v' => ($row->tipe ?? 'lingkungan') === 'individu' ? 'Individual' : 'Lingkungan', 's' => Xlsx::STYLE_TEXT_CENTER],
+                ['v' => (float) ($row->berat ?? 0), 's' => Xlsx::STYLE_DEC_RIGHT],
+                ['v' => (float) ($row->liter ?? 0), 's' => Xlsx::STYLE_DEC_RIGHT],
+                ['v' => (float) ($row->nominal ?? 0), 's' => Xlsx::STYLE_INT_BOLD_RIGHT],
+                ['v' => (float) ($row->sudah_ditransfer ?? 0), 's' => Xlsx::STYLE_INT_RIGHT],
+                ['v' => $statusCell, 's' => $statusStyle],
+                ['v' => (float) ($row->saldo_tabungan ?? 0), 's' => Xlsx::STYLE_INT_RIGHT],
+            ];
         }
 
         if (count($data['items']) === 0) {
             $rows[] = [['v' => 'Tidak ada data untuk periode ini', 's' => Xlsx::STYLE_TEXT_CENTER, 'colspan' => $colCount]];
         } else {
-            $totalRow = [
+            $rows[] = [
                 ['v' => 'TOTAL KESELURUHAN', 's' => Xlsx::STYLE_TOTAL_CENTER, 'colspan' => 3],
+                ['v' => (float) collect($data['items'])->sum('berat'), 's' => Xlsx::STYLE_TOTAL_DEC_RIGHT],
+                ['v' => (float) collect($data['items'])->sum('liter'), 's' => Xlsx::STYLE_TOTAL_DEC_RIGHT],
+                ['v' => (float) ($data['totalHasilBulanIni'] ?? 0), 's' => Xlsx::STYLE_TOTAL_INT_RIGHT],
+                ['v' => (float) ($data['totalTransferBulanIni'] ?? 0), 's' => Xlsx::STYLE_TOTAL_INT_RIGHT],
+                ['v' => '', 's' => Xlsx::STYLE_TOTAL_CENTER],
+                ['v' => (float) ($data['totalTabunganSemua'] ?? 0), 's' => Xlsx::STYLE_TOTAL_INT_RIGHT],
             ];
-            foreach ($kategoriList as $kat) {
-                $sum = $colSums[$kat->id_kategori];
-                $totalRow[] = $sum > 0
-                    ? ['v' => $sum, 's' => Xlsx::STYLE_TOTAL_DEC_RIGHT]
-                    : ['v' => '', 's' => Xlsx::STYLE_TOTAL_CENTER];
-            }
-            $totalRow[] = ['v' => '', 's' => Xlsx::STYLE_TOTAL_CENTER];
-            $totalRow[] = ['v' => (float) ($data['totalHasilBulanIni'] ?? 0), 's' => Xlsx::STYLE_TOTAL_INT_RIGHT];
-            $totalRow[] = ['v' => '', 's' => Xlsx::STYLE_TOTAL_CENTER];
-            $totalRow[] = ['v' => (float) ($data['totalTabunganSemua'] ?? 0), 's' => Xlsx::STYLE_TOTAL_INT_RIGHT];
-            $rows[] = $totalRow;
         }
 
         return [$rows, $widths];

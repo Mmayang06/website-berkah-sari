@@ -43,7 +43,7 @@
             </div>
             <a href="{{ route('ketua.tabungan-lingkungan.export', ['p_bulan' => $bulan, 'p_tahun' => $tahun, 'p_tipe' => $tipeFilter ?? '']) }}"
                class="btn-table-action"
-               title="Unduh Excel format matrix per jenis sampah">
+               title="Unduh format Excel">
                 <i class="fas fa-file-excel text-success"></i> Unduh Excel
             </a>
         </div>
