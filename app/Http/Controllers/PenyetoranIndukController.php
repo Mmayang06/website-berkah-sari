@@ -39,6 +39,12 @@ class PenyetoranIndukController extends Controller
 
         $daftarPengepul = DB::table('pengepul')->orderBy('nama_pengepul')->get();
 
+        $hargaSemuaPengepul = DB::table('harga_pengepul')
+            ->get()
+            ->groupBy('id_pengepul')
+            ->map(fn ($rows) => $rows->pluck('harga_jual', 'id_kategori')->map(fn ($v) => (float) $v)->all())
+            ->all();
+
         $daftarPenyetoran = DB::table('penyetoran_induk as pi')
             ->join('pengepul as p', 'pi.id_pengepul', '=', 'p.id_pengepul')
             ->select('pi.*', 'p.nama_pengepul')
@@ -58,7 +64,8 @@ class PenyetoranIndukController extends Controller
                     'k.jenis as jenis_sampah',
                     'k.satuan',
                     DB::raw('SUM(ds.total) as berat'),
-                    DB::raw('SUM(ds.harga_total) as harga_total')
+                    DB::raw('SUM(ds.harga_total) as harga_total'),
+                    DB::raw('CASE WHEN SUM(ds.total) > 0 THEN ROUND(SUM(ds.harga_total) / SUM(ds.total), 0) ELSE 0 END as harga_satuan')
                 )
                 ->groupBy('ds.id_penyetoran', 'k.id_kategori', 'k.jenis', 'k.satuan')
                 ->orderBy('k.jenis', 'asc')
@@ -71,6 +78,7 @@ class PenyetoranIndukController extends Controller
                 return [
                     'jenis' => $d->jenis_sampah,
                     'berat' => number_format((float) $d->berat, 2, ',', '.') . ' ' . $d->satuan,
+                    'harga' => 'Rp ' . number_format((float) $d->harga_satuan, 0, ',', '.'),
                     'nilai' => 'Rp ' . number_format((float) $d->harga_total, 0, ',', '.'),
                 ];
             })->values()->all();
@@ -92,12 +100,30 @@ class PenyetoranIndukController extends Controller
         $totalSampahKg = $daftarPenyetoran->where('kelompok', 'Sampah')->sum('total_berat');
         $totalMinyakL = 0;
         $totalPendapatan = $daftarPenyetoran->sum('total_pendapatan');
-        $totalBelumSetorKg = $setoranBelumSetor->sum('berat');
+        $totalBelumSetorKg = (float) $setoranBelumSetor
+            ->filter(fn ($i) => strtolower((string) $i->satuan) !== 'liter')
+            ->sum('berat');
+        $totalBelumSetorLiter = (float) $setoranBelumSetor
+            ->filter(fn ($i) => strtolower((string) $i->satuan) === 'liter')
+            ->sum('berat');
         $jumlahBelumSetor = $setoranBelumSetor->count();
         $totalItemBelumSetor = (int) $setoranBelumSetor->sum('jumlah_item');
 
+        $totalPerPengepul = [];
+        foreach ($daftarPengepul as $p) {
+            $sumMitra = 0.0;
+            $catalog = $hargaSemuaPengepul[$p->id_pengepul] ?? [];
+            foreach ($setoranBelumSetor as $item) {
+                $harga = (float) ($catalog[$item->id_kategori] ?? 0);
+                $sumMitra += round((float) $item->berat * $harga, 0);
+            }
+            $totalPerPengepul[$p->id_pengepul] = $sumMitra;
+        }
+
         return view("{$role}.penyetoran", compact(
             'daftarPengepul',
+            'hargaSemuaPengepul',
+            'totalPerPengepul',
             'daftarPenyetoran',
             'setoranBelumSetor',
             'totalPenyetoran',
@@ -105,6 +131,7 @@ class PenyetoranIndukController extends Controller
             'totalMinyakL',
             'totalPendapatan',
             'totalBelumSetorKg',
+            'totalBelumSetorLiter',
             'jumlahBelumSetor',
             'totalItemBelumSetor'
         ));
@@ -133,17 +160,18 @@ class PenyetoranIndukController extends Controller
                     'k.jenis as jenis_sampah',
                     'k.satuan',
                     DB::raw('SUM(ds.total) as berat'),
-                    DB::raw('SUM(ds.harga_total) as nilai')
+                    DB::raw('SUM(ds.harga_total) as nilai'),
+                    DB::raw('CASE WHEN SUM(ds.total) > 0 THEN ROUND(SUM(ds.harga_total) / SUM(ds.total), 0) ELSE 0 END as harga')
                 )
                 ->groupBy('k.id_kategori', 'k.jenis', 'k.satuan')
                 ->orderBy('k.jenis', 'asc')
                 ->get();
 
-            $title = 'REKAP PENYETORAN KE BANK SAMPAH INDUK';
-            $tgl = Carbon::parse($header->tanggal_setor)->format('d/m/Y');
-            $subtitle = "Mitra: {$header->nama_pengepul} | Tanggal Setor: {$tgl}";
+            $tgl = Carbon::parse($header->tanggal_setor)->locale('id')->isoFormat('D MMM YYYY');
+            $title = "REKAP PENYETORAN BS SILIH ASIH, {$tgl}";
+            $subtitle = "Mitra: {$header->nama_pengepul}";
             $colCount = 5;
-            $widths = [6, 28, 12, 20, 22];
+            $widths = [6, 26, 16, 18, 20];
 
             $rows = [
                 [['v' => $title, 's' => Xlsx::STYLE_TITLE, 'colspan' => $colCount]],
@@ -151,10 +179,10 @@ class PenyetoranIndukController extends Controller
                 [],
                 [
                     ['v' => 'No', 's' => Xlsx::STYLE_HEADER],
-                    ['v' => 'Jenis Sampah', 's' => Xlsx::STYLE_HEADER],
-                    ['v' => 'Satuan', 's' => Xlsx::STYLE_HEADER],
-                    ['v' => 'Volume / Berat', 's' => Xlsx::STYLE_HEADER],
-                    ['v' => 'Total Nilai (Rp)', 's' => Xlsx::STYLE_HEADER],
+                    ['v' => 'Jenis', 's' => Xlsx::STYLE_HEADER],
+                    ['v' => 'Berat', 's' => Xlsx::STYLE_HEADER],
+                    ['v' => 'Harga (Rp)', 's' => Xlsx::STYLE_HEADER],
+                    ['v' => 'Jumlah (Rp)', 's' => Xlsx::STYLE_HEADER],
                 ],
             ];
 
@@ -162,8 +190,8 @@ class PenyetoranIndukController extends Controller
                 $rows[] = [
                     ['v' => $i + 1, 's' => Xlsx::STYLE_TEXT_CENTER],
                     ['v' => $item->jenis_sampah, 's' => Xlsx::STYLE_TEXT_LEFT],
-                    ['v' => $item->satuan, 's' => Xlsx::STYLE_TEXT_CENTER],
                     ['v' => (float) $item->berat, 's' => Xlsx::STYLE_DEC_RIGHT],
+                    ['v' => (float) $item->harga, 's' => Xlsx::STYLE_INT_RIGHT],
                     ['v' => (float) $item->nilai, 's' => Xlsx::STYLE_INT_BOLD_RIGHT],
                 ];
             }
@@ -172,8 +200,9 @@ class PenyetoranIndukController extends Controller
                 $rows[] = [['v' => 'Tidak ada rincian jenis sampah.', 's' => Xlsx::STYLE_TEXT_CENTER, 'colspan' => $colCount]];
             } else {
                 $rows[] = [
-                    ['v' => 'TOTAL', 's' => Xlsx::STYLE_TOTAL_CENTER, 'colspan' => 3],
+                    ['v' => 'TOTAL', 's' => Xlsx::STYLE_TOTAL_CENTER, 'colspan' => 2],
                     ['v' => (float) $items->sum('berat'), 's' => Xlsx::STYLE_TOTAL_DEC_RIGHT],
+                    ['v' => '', 's' => Xlsx::STYLE_TOTAL_CENTER],
                     ['v' => (float) $items->sum('nilai'), 's' => Xlsx::STYLE_TOTAL_INT_RIGHT],
                 ];
             }
@@ -182,10 +211,21 @@ class PenyetoranIndukController extends Controller
             $sheetName = 'Rekap BSI';
         } else {
             $items = $this->getRekapBelumSetor();
-            $title = 'DAFTAR SAMPAH SIAP DISETOR KE BANK SAMPAH INDUK';
-            $subtitle = 'Rekap Per Jenis Sampah (Per Tanggal: ' . Carbon::now()->format('d/m/Y') . ')';
+            $idPengepul = $request->integer('id_pengepul');
+            $pengepul = $idPengepul > 0
+                ? DB::table('pengepul')->where('id_pengepul', $idPengepul)->first()
+                : null;
+            $hargaKatalog = $pengepul
+                ? DB::table('harga_pengepul')->where('id_pengepul', $pengepul->id_pengepul)->pluck('harga_jual', 'id_kategori')
+                : collect();
+
+            $tgl = Carbon::now()->locale('id')->isoFormat('D MMM YYYY');
+            $title = "REKAP PENIMBANGAN BS SILIH ASIH, {$tgl}";
+            $subtitle = $pengepul
+                ? "Mitra: {$pengepul->nama_pengepul}"
+                : 'Belum memilih mitra Bank Sampah Induk';
             $colCount = 5;
-            $widths = [6, 28, 12, 22, 24];
+            $widths = [6, 26, 16, 18, 20];
 
             $rows = [
                 [['v' => $title, 's' => Xlsx::STYLE_TITLE, 'colspan' => $colCount]],
@@ -193,20 +233,26 @@ class PenyetoranIndukController extends Controller
                 [],
                 [
                     ['v' => 'No', 's' => Xlsx::STYLE_HEADER],
-                    ['v' => 'Jenis Sampah', 's' => Xlsx::STYLE_HEADER],
-                    ['v' => 'Satuan', 's' => Xlsx::STYLE_HEADER],
-                    ['v' => 'Berat / Volume (Silih Asih)', 's' => Xlsx::STYLE_HEADER],
-                    ['v' => 'Berat Timbang BSI (Manual)', 's' => Xlsx::STYLE_HEADER],
+                    ['v' => 'Jenis', 's' => Xlsx::STYLE_HEADER],
+                    ['v' => 'Berat', 's' => Xlsx::STYLE_HEADER],
+                    ['v' => 'Harga (Rp)', 's' => Xlsx::STYLE_HEADER],
+                    ['v' => 'Jumlah (Rp)', 's' => Xlsx::STYLE_HEADER],
                 ],
             ];
 
+            $totalJumlah = 0.0;
             foreach ($items as $i => $item) {
+                $harga = $pengepul ? (float) ($hargaKatalog[$item->id_kategori] ?? 0) : null;
+                $jumlah = $harga !== null ? round((float) $item->berat * $harga, 0) : null;
+                if ($jumlah !== null) {
+                    $totalJumlah += $jumlah;
+                }
                 $rows[] = [
                     ['v' => $i + 1, 's' => Xlsx::STYLE_TEXT_CENTER],
                     ['v' => $item->jenis_sampah, 's' => Xlsx::STYLE_TEXT_LEFT],
-                    ['v' => $item->satuan, 's' => Xlsx::STYLE_TEXT_CENTER],
                     ['v' => (float) $item->berat, 's' => Xlsx::STYLE_DEC_RIGHT],
-                    ['v' => '', 's' => Xlsx::STYLE_TEXT_CENTER],
+                    $harga !== null ? ['v' => $harga, 's' => Xlsx::STYLE_INT_RIGHT] : ['v' => '', 's' => Xlsx::STYLE_TEXT_CENTER],
+                    $jumlah !== null ? ['v' => $jumlah, 's' => Xlsx::STYLE_INT_BOLD_RIGHT] : ['v' => '', 's' => Xlsx::STYLE_TEXT_CENTER],
                 ];
             }
 
@@ -214,14 +260,18 @@ class PenyetoranIndukController extends Controller
                 $rows[] = [['v' => 'Tidak ada sampah yang menunggu disetor ke BSI.', 's' => Xlsx::STYLE_TEXT_CENTER, 'colspan' => $colCount]];
             } else {
                 $rows[] = [
-                    ['v' => 'TOTAL', 's' => Xlsx::STYLE_TOTAL_CENTER, 'colspan' => 3],
+                    ['v' => 'TOTAL', 's' => Xlsx::STYLE_TOTAL_CENTER, 'colspan' => 2],
                     ['v' => (float) $items->sum('berat'), 's' => Xlsx::STYLE_TOTAL_DEC_RIGHT],
                     ['v' => '', 's' => Xlsx::STYLE_TOTAL_CENTER],
+                    $pengepul ? ['v' => $totalJumlah, 's' => Xlsx::STYLE_TOTAL_INT_RIGHT] : ['v' => '', 's' => Xlsx::STYLE_TOTAL_CENTER],
                 ];
             }
 
-            $filename = 'Daftar_Siap_Setor_BSI_' . Carbon::now()->format('Y-m-d') . '.xlsx';
-            $sheetName = 'Daftar Siap Setor BSI';
+            $mitraSlug = $pengepul
+                ? '_' . preg_replace('/[^A-Za-z0-9]+/', '_', $pengepul->nama_pengepul)
+                : '';
+            $filename = 'Daftar_Siap_Setor_BSI' . $mitraSlug . '_' . Carbon::now()->format('Y-m-d') . '.xlsx';
+            $sheetName = 'Rekap Penimbangan BSI';
         }
 
         $binary = Xlsx::build($rows, $widths, $sheetName);
@@ -245,6 +295,8 @@ class PenyetoranIndukController extends Controller
             'kelompok' => 'required|in:Sampah',
             'id_kategoris' => 'required|array|min:1',
             'id_kategoris.*' => 'integer|exists:kategori_sampah,id_kategori',
+            'harga_satuan' => 'nullable|array',
+            'harga_satuan.*' => 'nullable|numeric|min:0',
             'catatan' => 'nullable|string|max:500',
         ]);
 
@@ -292,8 +344,11 @@ class PenyetoranIndukController extends Controller
                 ->pluck('harga_jual', 'id_kategori');
 
             foreach ($items as $item) {
-                $hargaPerUnit = (float) ($hargaKatalog[$item->id_kategori] ?? 0);
-                $hargaTotal = $item->total * $hargaPerUnit;
+                $hargaInput = $request->input("harga_satuan.{$item->id_kategori}");
+                $hargaPerUnit = ($hargaInput !== null && $hargaInput !== '')
+                    ? max(0.0, (float) $hargaInput)
+                    : (float) ($hargaKatalog[$item->id_kategori] ?? 0);
+                $hargaTotal = round($item->total * $hargaPerUnit, 2);
 
                 DB::table('detail_setoran')
                     ->where('id_detail', $item->id_detail)

@@ -19,9 +19,22 @@ abstract class Controller
         }
         $ensured = true;
 
-        if (Schema::hasTable('lingkungan') && !Schema::hasColumn('lingkungan', 'tipe')) {
-            Schema::table('lingkungan', function (Blueprint $table) {
-                $table->string('tipe', 20)->default('lingkungan')->after('nama_lingkungan');
+        if (Schema::hasTable('lingkungan')) {
+            if (!Schema::hasColumn('lingkungan', 'tipe')) {
+                Schema::table('lingkungan', function (Blueprint $table) {
+                    $table->string('tipe', 20)->default('lingkungan')->after('nama_lingkungan');
+                });
+            }
+            if (!Schema::hasColumn('lingkungan', 'no_rekening')) {
+                Schema::table('lingkungan', function (Blueprint $table) {
+                    $table->string('no_rekening', 100)->nullable()->after('tipe');
+                });
+            }
+        }
+
+        if (Schema::hasTable('tabungan_lingkungan') && !Schema::hasColumn('tabungan_lingkungan', 'no_rekening')) {
+            Schema::table('tabungan_lingkungan', function (Blueprint $table) {
+                $table->string('no_rekening', 100)->nullable()->after('status');
             });
         }
 

@@ -90,7 +90,7 @@
 
             <div class="nav-section-label">Laporan</div>
             <a href="{{ route('pengurus.laporan-bank-sampah') }}" class="nav-link {{ request()->routeIs('pengurus.laporan-bank-sampah') ? 'active' : '' }}">
-                <i class="fas fa-chart-bar"></i> Laporan Bank Sampah
+                <i class="fas fa-chart-bar"></i> Laporan Dana Nasabah
             </a>
             <a href="{{ route('pengurus.laporan-minyak-jelantah') }}" class="nav-link {{ request()->routeIs('pengurus.laporan-minyak-jelantah') ? 'active' : '' }}">
                 <i class="fas fa-chart-bar"></i> Laporan Minyak Jelantah

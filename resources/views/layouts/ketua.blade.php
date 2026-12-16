@@ -93,13 +93,10 @@
             <a href="{{ route('ketua.kategori-sampah') }}" class="nav-link {{ request()->routeIs('ketua.kategori-sampah*', 'ketua.daftar-kategori*') ? 'active' : '' }}">
                 <i class="fas fa-recycle"></i> Kategori Sampah
             </a>
-            <a href="{{ route('ketua.tabungan-lingkungan') }}" class="nav-link {{ request()->routeIs('ketua.tabungan-lingkungan*') ? 'active' : '' }}">
-                <i class="fas fa-wallet"></i> Tabungan Nasabah
-            </a>
 
             <div class="nav-section-label">Laporan</div>
-            <a href="{{ route('ketua.laporan-bank-sampah') }}" class="nav-link {{ request()->routeIs('ketua.laporan-bank-sampah') ? 'active' : '' }}">
-                <i class="fas fa-chart-bar"></i> Laporan Bank Sampah
+            <a href="{{ route('ketua.laporan-bank-sampah') }}" class="nav-link {{ request()->routeIs('ketua.laporan-bank-sampah*', 'ketua.tabungan-lingkungan*') ? 'active' : '' }}">
+                <i class="fas fa-chart-bar"></i> Laporan Dana Nasabah
             </a>
             <a href="{{ route('ketua.laporan-minyak-jelantah') }}" class="nav-link {{ request()->routeIs('ketua.laporan-minyak-jelantah') ? 'active' : '' }}">
                 <i class="fas fa-chart-bar"></i> Laporan Minyak Jelantah

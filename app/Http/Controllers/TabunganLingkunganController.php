@@ -11,6 +11,18 @@ class TabunganLingkunganController extends Controller
 {
     public function index(Request $request)
     {
+        $query = array_filter([
+            'tab' => 'penyaluran',
+            'p_bulan' => $request->get('p_bulan', $request->get('bulan')),
+            'p_tahun' => $request->get('p_tahun', $request->get('tahun')),
+            'p_tipe' => $request->get('p_tipe', $request->get('tipe')),
+        ], fn ($v) => $v !== null && $v !== '');
+
+        return redirect()->route('ketua.laporan-bank-sampah', $query);
+    }
+
+    public function buildIndexData(Request $request): array
+    {
         $this->ensureAppSchema();
 
         if (!Schema::hasTable('tabungan_lingkungan')) {
@@ -21,13 +33,17 @@ class TabunganLingkunganController extends Controller
                 $table->integer('tahun');
                 $table->decimal('nominal', 15, 2)->default(0);
                 $table->string('status', 20)->default('Ditabung');
+                $table->string('no_rekening', 100)->nullable();
                 $table->timestamps();
             });
         }
 
-        $bulan = (int) $request->get('bulan', date('n'));
-        $tahun = (int) $request->get('tahun', date('Y'));
-        $tipeFilter = $request->get('tipe', '');
+        $bulan = (int) $request->get('p_bulan', $request->get('bulan', date('n')));
+        if ($bulan < 1 || $bulan > 12) {
+            $bulan = (int) date('n');
+        }
+        $tahun = (int) $request->get('p_tahun', $request->get('tahun', date('Y')));
+        $tipeFilter = (string) $request->get('p_tipe', $request->get('tipe', ''));
         if (!in_array($tipeFilter, ['', 'lingkungan', 'individu'], true)) {
             $tipeFilter = '';
         }
@@ -44,14 +60,14 @@ class TabunganLingkunganController extends Controller
             ->join('donatur as d', 's.id_donatur', '=', 'd.id_donatur')
             ->join('detail_setoran as ds', 's.id_setoran', '=', 'ds.id_setoran')
             ->join('kategori_sampah as k', 'ds.id_kategori', '=', 'k.id_kategori')
-            ->where('k.kelompok', 'Sampah')
             ->whereYear('s.tanggal', $tahun)
             ->whereMonth('s.tanggal', $bulan)
             ->select(
                 'd.id_lingkungan',
                 DB::raw('SUM(ds.harga_total) as total_nominal'),
                 DB::raw($this->sqlPotonganSumExpr('ds.harga_total', 'ds.persen_operasional') . ' as total_potongan'),
-                DB::raw('SUM(ds.total) as total_berat'),
+                DB::raw("SUM(CASE WHEN LOWER(k.satuan) <> 'liter' THEN ds.total ELSE 0 END) as total_berat"),
+                DB::raw("SUM(CASE WHEN LOWER(k.satuan) = 'liter' THEN ds.total ELSE 0 END) as total_liter"),
                 DB::raw('COUNT(DISTINCT d.id_donatur) as total_donatur'),
                 DB::raw('MIN(CASE WHEN ds.harga_total > 0 THEN COALESCE(ds.persen_operasional, 10) END) as min_persen'),
                 DB::raw('MAX(CASE WHEN ds.harga_total > 0 THEN COALESCE(ds.persen_operasional, 10) END) as max_persen')
@@ -76,6 +92,7 @@ class TabunganLingkunganController extends Controller
             $potongan = $pj ? (float) $pj->total_potongan : 0;
             $nominal = max(0.0, $kotor - $potongan);
             $berat = $pj ? (float) $pj->total_berat : 0;
+            $liter = $pj ? (float) $pj->total_liter : 0;
             $donatur = $pj ? (int) $pj->total_donatur : 0;
 
             if ($pj && $pj->min_persen !== null) {
@@ -94,8 +111,8 @@ class TabunganLingkunganController extends Controller
             $sudahDitransfer = $rowDitransfer ? (float) $rowDitransfer->nominal : 0;
             $sisaBelumTransfer = max(0, $nominal - $sudahDitransfer);
 
-            // Sync existing Ditabung row amount with current unpaid remainder
-            if ($rowAktif && $rowAktif->status === 'Ditabung') {
+            // Sync existing Ditabung/Didonasikan row amount with current unpaid remainder
+            if ($rowAktif && in_array($rowAktif->status, ['Ditabung', 'Didonasikan'], true)) {
                 if ($sisaBelumTransfer > 0 && (float) $rowAktif->nominal !== $sisaBelumTransfer) {
                     DB::table('tabungan_lingkungan')
                         ->where('id_tabungan', $rowAktif->id_tabungan)
@@ -108,10 +125,6 @@ class TabunganLingkunganController extends Controller
                 }
             }
 
-            // Determine UI state:
-            // - nominal <= 0: '-' (no dropdown)
-            // - nominal > 0 && sisaBelumTransfer <= 0: locked as 'Ditransfer'
-            // - nominal > 0 && sisaBelumTransfer > 0: open dropdown ('Ditabung' if chosen, else '' for '-- Pilih Status --')
             if ($nominal <= 0) {
                 $status = null;
                 $isLocked = false;
@@ -119,7 +132,7 @@ class TabunganLingkunganController extends Controller
                 $status = 'Ditransfer';
                 $isLocked = true;
             } else {
-                $status = ($rowAktif && $rowAktif->status === 'Ditabung') ? 'Ditabung' : '';
+                $status = ($rowAktif && in_array($rowAktif->status, ['Ditabung', 'Didonasikan'], true)) ? $rowAktif->status : '';
                 $isLocked = false;
             }
 
@@ -132,8 +145,11 @@ class TabunganLingkunganController extends Controller
                 'id_lingkungan' => $id,
                 'nama_lingkungan' => $lingk->nama_lingkungan,
                 'tipe' => ($lingk->tipe ?? 'lingkungan') === 'individu' ? 'individu' : 'lingkungan',
+                'no_rekening' => $lingk->no_rekening ?? '',
+                'no_rekening_transfer' => $rowDitransfer->no_rekening ?? ($lingk->no_rekening ?? ''),
                 'donatur' => $donatur,
                 'berat' => $berat,
+                'liter' => $liter,
                 'nominal_kotor' => $kotor,
                 'nominal' => $nominal,
                 'persen_ops_label' => $persenOpsLabel,
@@ -146,8 +162,8 @@ class TabunganLingkunganController extends Controller
         }
 
         usort($items, function ($a, $b) {
-            $aActive = ($a->berat > 0 || $a->nominal > 0 || $a->saldo_tabungan > 0) ? 1 : 0;
-            $bActive = ($b->berat > 0 || $b->nominal > 0 || $b->saldo_tabungan > 0) ? 1 : 0;
+            $aActive = ($a->berat > 0 || $a->liter > 0 || $a->nominal > 0 || $a->saldo_tabungan > 0) ? 1 : 0;
+            $bActive = ($b->berat > 0 || $b->liter > 0 || $b->nominal > 0 || $b->saldo_tabungan > 0) ? 1 : 0;
             if ($aActive !== $bActive) {
                 return $bActive <=> $aActive;
             }
@@ -177,7 +193,7 @@ class TabunganLingkunganController extends Controller
         }
         $persenPeriode = $this->describePeriodPersen($periodPersenValues, $activePersen);
 
-        return view('ketua.tabungan-lingkungan', compact(
+        return compact(
             'items',
             'bulan',
             'tahun',
@@ -187,29 +203,37 @@ class TabunganLingkunganController extends Controller
             'totalTabunganSemua',
             'totalHasilBulanIni',
             'totalTransferBulanIni'
-        ));
+        );
     }
 
     public function updateStatus(Request $request)
     {
         $this->ensureAppSchema();
 
+        if ($request->has('no_rekening')) {
+            $request->merge(['no_rekening' => $this->normalizeSpaces($request->input('no_rekening'))]);
+        }
+
         $request->validate([
-            'id_lingkungan' => 'required|integer',
+            'id_lingkungan' => 'required|integer|exists:lingkungan,id_lingkungan',
             'bulan' => 'required|integer|min:1|max:12',
             'tahun' => 'required|integer',
-            'status' => 'required|in:Ditabung,Ditransfer',
+            'status' => 'required|in:Ditabung,Ditransfer,Didonasikan',
+            'no_rekening' => 'required_if:status,Ditransfer|nullable|string|max:100',
+        ], [
+            'no_rekening.required_if' => 'Nomor rekening nasabah wajib diisi saat status Ditransfer.',
+            'no_rekening.max' => 'Nomor rekening maksimal 100 karakter.',
         ]);
 
         $idLingkungan = (int) $request->id_lingkungan;
         $bulan = (int) $request->bulan;
         $tahun = (int) $request->tahun;
+        $noRekening = $request->status === 'Ditransfer' ? (string) $request->no_rekening : null;
 
         $agg = DB::table('setoran_sampah as s')
             ->join('donatur as d', 's.id_donatur', '=', 'd.id_donatur')
             ->join('detail_setoran as ds', 's.id_setoran', '=', 'ds.id_setoran')
             ->join('kategori_sampah as k', 'ds.id_kategori', '=', 'k.id_kategori')
-            ->where('k.kelompok', 'Sampah')
             ->where('d.id_lingkungan', $idLingkungan)
             ->whereYear('s.tanggal', $tahun)
             ->whereMonth('s.tanggal', $bulan)
@@ -222,7 +246,7 @@ class TabunganLingkunganController extends Controller
 
         $errorMsg = null;
 
-        DB::transaction(function () use ($idLingkungan, $bulan, $tahun, $totalNominal, $request, &$errorMsg) {
+        DB::transaction(function () use ($idLingkungan, $bulan, $tahun, $totalNominal, $request, $noRekening, &$errorMsg) {
             $rowDitransfer = DB::table('tabungan_lingkungan')
                 ->where('id_lingkungan', $idLingkungan)
                 ->where('bulan', $bulan)
@@ -245,13 +269,13 @@ class TabunganLingkunganController extends Controller
                 ->where('status', '!=', 'Ditransfer')
                 ->first();
 
-            if ($request->status === 'Ditabung') {
+            if ($request->status !== 'Ditransfer') {
                 if ($rowAktif) {
                     DB::table('tabungan_lingkungan')
                         ->where('id_tabungan', $rowAktif->id_tabungan)
                         ->update([
                             'nominal' => $sisa,
-                            'status' => 'Ditabung',
+                            'status' => $request->status,
                             'updated_at' => now(),
                         ]);
                 } else {
@@ -260,13 +284,13 @@ class TabunganLingkunganController extends Controller
                         'bulan' => $bulan,
                         'tahun' => $tahun,
                         'nominal' => $sisa,
-                        'status' => 'Ditabung',
+                        'status' => $request->status,
                         'created_at' => now(),
                         'updated_at' => now(),
                     ]);
                 }
             } else {
-                // Ditransfer: merge unpaid remainder into Ditransfer and remove active Ditabung row
+                // Ditransfer: merge unpaid remainder into Ditransfer and remove active Ditabung/Didonasikan row
                 if ($rowAktif) {
                     DB::table('tabungan_lingkungan')
                         ->where('id_tabungan', $rowAktif->id_tabungan)
@@ -278,6 +302,7 @@ class TabunganLingkunganController extends Controller
                         ->where('id_tabungan', $rowDitransfer->id_tabungan)
                         ->update([
                             'nominal' => $sudahDitransfer + $sisa,
+                            'no_rekening' => $noRekening,
                             'updated_at' => now(),
                         ]);
                 } else {
@@ -287,18 +312,30 @@ class TabunganLingkunganController extends Controller
                         'tahun' => $tahun,
                         'nominal' => $sisa,
                         'status' => 'Ditransfer',
+                        'no_rekening' => $noRekening,
                         'created_at' => now(),
                         'updated_at' => now(),
                     ]);
                 }
+
+                DB::table('lingkungan')
+                    ->where('id_lingkungan', $idLingkungan)
+                    ->update(['no_rekening' => $noRekening]);
             }
         });
 
+        $redirectParams = array_filter([
+            'tab' => 'penyaluran',
+            'p_bulan' => $bulan,
+            'p_tahun' => $tahun,
+            'p_tipe' => $request->input('p_tipe', ''),
+        ], fn ($v) => $v !== null && $v !== '');
+
         if ($errorMsg !== null) {
-            return redirect()->back()->with('error', $errorMsg);
+            return redirect()->route('ketua.laporan-bank-sampah', $redirectParams)->with('error', $errorMsg);
         }
 
-        return redirect()->back()->with('success', 'Status penyaluran nasabah berhasil diperbarui!');
+        return redirect()->route('ketua.laporan-bank-sampah', $redirectParams)->with('success', 'Status penyaluran nasabah berhasil diperbarui!');
     }
 }
 

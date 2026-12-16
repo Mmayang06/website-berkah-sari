@@ -3,16 +3,23 @@
         Laporan Minyak Jelantah
     </h4>
     <p style="color:#6C7E75; font-size:.85rem; margin:0;">
-        Data rekap setoran minyak jelantah dari seluruh donatur. Periode: <strong>{{ $labelPeriode }}</strong>
+        Data rekap dana bersih nasabah dari setoran minyak jelantah. Periode: <strong>{{ $labelPeriode }}</strong>
     </p>
 </div>
 
 <div class="row g-3 mb-4">
-    <div class="col-md-12">
+    <div class="col-md-6">
         <div class="summary-card">
             <div class="summary-label">Total Volume</div>
             <div class="summary-value">{{ number_format($totalBerat, 2, ',', '.') }}</div>
             <div class="summary-unit">Liter (L)</div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="summary-card">
+            <div class="summary-label">Total Dana Nasabah</div>
+            <div class="summary-value text-success">Rp {{ number_format($totalDanaBersih, 0, ',', '.') }}</div>
+            <div class="summary-unit">Total dana bersih nasabah</div>
         </div>
     </div>
 </div>
@@ -42,19 +49,23 @@
                 @if($tipe === 'triwulan')
                     <tr>
                         <th style="width: 40px;">No</th>
-                        <th>Nama Donatur</th>
-                        <th>Nasabah</th>
-                        <th>{{ $namaBulan[0] }} (Rp)</th>
-                        <th>{{ $namaBulan[1] }} (Rp)</th>
-                        <th>{{ $namaBulan[2] }} (Rp)</th>
+                        <th>Nama Nasabah</th>
+                        <th>Jenis</th>
+                        <th class="text-end">{{ $namaBulan[0] }}</th>
+                        <th class="text-end">{{ $namaBulan[1] }}</th>
+                        <th class="text-end">{{ $namaBulan[2] }}</th>
+                        <th class="text-end">Harga (Rp)</th>
+                        <th class="text-end">Total</th>
                     </tr>
                 @else
                     <tr>
                         <th style="width: 40px;">No</th>
                         <th>Tanggal</th>
-                        <th>Nama Donatur</th>
-                        <th>Nasabah</th>
-                        <th>Volume</th>
+                        <th>Nama Nasabah</th>
+                        <th>Jenis</th>
+                        <th class="text-end">Volume</th>
+                        <th class="text-end">Harga (Rp)</th>
+                        <th class="text-end">Total (Rp)</th>
                     </tr>
                 @endif
             </thead>
@@ -63,24 +74,57 @@
                     @if($tipe === 'triwulan')
                         <tr>
                             <td>{{ $i + 1 }}</td>
-                            <td class="fw-bold">{{ $row->nama_donatur }}</td>
-                            <td>{{ $row->nama_lingkungan }}</td>
-                            <td>Rp {{ number_format($row->bulan_1, 0, ',', '.') }}</td>
-                            <td>Rp {{ number_format($row->bulan_2, 0, ',', '.') }}</td>
-                            <td>Rp {{ number_format($row->bulan_3, 0, ',', '.') }}</td>
+                            <td class="fw-bold">{{ $row->nama_lingkungan }}</td>
+                            <td class="fw-bold text-dark">{{ $row->jenis_sampah }}</td>
+                            <td class="text-end text-nowrap">
+                                @if(($row->vol_1 ?? 0) > 0 || $row->bulan_1 > 0)
+                                    <div class="fw-bold">Rp {{ number_format($row->bulan_1, 0, ',', '.') }}</div>
+                                    <div style="font-size: 0.72rem; color: #6C7E75;">{{ number_format($row->vol_1 ?? 0, 2, ',', '.') }} {{ $row->satuan ?? 'L' }}</div>
+                                @else
+                                    <span class="text-muted">-</span>
+                                @endif
+                            </td>
+                            <td class="text-end text-nowrap">
+                                @if(($row->vol_2 ?? 0) > 0 || $row->bulan_2 > 0)
+                                    <div class="fw-bold">Rp {{ number_format($row->bulan_2, 0, ',', '.') }}</div>
+                                    <div style="font-size: 0.72rem; color: #6C7E75;">{{ number_format($row->vol_2 ?? 0, 2, ',', '.') }} {{ $row->satuan ?? 'L' }}</div>
+                                @else
+                                    <span class="text-muted">-</span>
+                                @endif
+                            </td>
+                            <td class="text-end text-nowrap">
+                                @if(($row->vol_3 ?? 0) > 0 || $row->bulan_3 > 0)
+                                    <div class="fw-bold">Rp {{ number_format($row->bulan_3, 0, ',', '.') }}</div>
+                                    <div style="font-size: 0.72rem; color: #6C7E75;">{{ number_format($row->vol_3 ?? 0, 2, ',', '.') }} {{ $row->satuan ?? 'L' }}</div>
+                                @else
+                                    <span class="text-muted">-</span>
+                                @endif
+                            </td>
+                            <td class="text-end text-nowrap">{{ $row->harga_nett_label ?? '-' }}</td>
+                            <td class="text-end text-nowrap">
+                                <div class="fw-bold text-success">Rp {{ number_format($row->dana_bersih, 0, ',', '.') }}</div>
+                                <div style="font-size: 0.72rem; color: #6C7E75;">{{ number_format($row->total_berat, 2, ',', '.') }} {{ $row->satuan ?? 'L' }}</div>
+                            </td>
                         </tr>
                     @else
                         <tr>
                             <td>{{ $i + 1 }}</td>
                             <td>{{ \Carbon\Carbon::parse($row->tanggal)->format('d/m/Y') }}</td>
-                            <td class="fw-bold">{{ $row->nama_donatur }}</td>
-                            <td>{{ $row->nama_lingkungan }}</td>
-                            <td>{{ number_format($row->berat, 2, ',', '.') }} L</td>
+                            <td class="fw-bold">{{ $row->nama_lingkungan }}</td>
+                            <td>{{ $row->jenis_sampah }}</td>
+                            <td class="text-end text-nowrap">{{ number_format($row->berat, 2, ',', '.') }} {{ $row->satuan ?? 'L' }}</td>
+                            @if($row->id_penyetoran && $row->total_nilai > 0)
+                                <td class="text-end text-nowrap">Rp {{ number_format($row->harga_nett ?? 0, 0, ',', '.') }}</td>
+                                <td class="text-end fw-bold text-success text-nowrap">Rp {{ number_format($row->dana_bersih, 0, ',', '.') }}</td>
+                            @else
+                                <td class="text-end text-muted">-</td>
+                                <td class="text-end text-muted">-</td>
+                            @endif
                         </tr>
                     @endif
                 @empty
                     <tr>
-                        <td colspan="{{ $tipe === 'triwulan' ? '6' : '5' }}" class="empty-ph">
+                        <td colspan="{{ $tipe === 'triwulan' ? '8' : '7' }}" class="empty-ph">
                             <i class="fas fa-inbox d-block mb-2" style="font-size:1.8rem;opacity:.2;color:var(--primary)"></i>
                             Belum ada data setoran minyak jelantah untuk periode ini.
                         </td>
@@ -92,14 +136,30 @@
                 @if($tipe === 'triwulan')
                     <tr>
                         <td colspan="3" class="text-center">TOTAL KESELURUHAN</td>
-                        <td>Rp {{ number_format($items->sum('bulan_1'), 0, ',', '.') }}</td>
-                        <td>Rp {{ number_format($items->sum('bulan_2'), 0, ',', '.') }}</td>
-                        <td>Rp {{ number_format($items->sum('bulan_3'), 0, ',', '.') }}</td>
+                        <td class="text-end text-nowrap">
+                            <div>Rp {{ number_format($items->sum('bulan_1'), 0, ',', '.') }}</div>
+                            <div style="font-size: 0.74rem; color: #6C7E75;">{{ number_format($totalVol1 ?? $items->sum('vol_1'), 2, ',', '.') }} L</div>
+                        </td>
+                        <td class="text-end text-nowrap">
+                            <div>Rp {{ number_format($items->sum('bulan_2'), 0, ',', '.') }}</div>
+                            <div style="font-size: 0.74rem; color: #6C7E75;">{{ number_format($totalVol2 ?? $items->sum('vol_2'), 2, ',', '.') }} L</div>
+                        </td>
+                        <td class="text-end text-nowrap">
+                            <div>Rp {{ number_format($items->sum('bulan_3'), 0, ',', '.') }}</div>
+                            <div style="font-size: 0.74rem; color: #6C7E75;">{{ number_format($totalVol3 ?? $items->sum('vol_3'), 2, ',', '.') }} L</div>
+                        </td>
+                        <td></td>
+                        <td class="text-end text-nowrap">
+                            <div class="text-success">Rp {{ number_format($totalDanaBersih, 0, ',', '.') }}</div>
+                            <div style="font-size: 0.74rem; color: #6C7E75;">{{ number_format($totalBerat, 2, ',', '.') }} L</div>
+                        </td>
                     </tr>
                 @else
                     <tr>
                         <td colspan="4" class="text-center">TOTAL KESELURUHAN</td>
-                        <td>{{ number_format($totalBerat, 2, ',', '.') }} L</td>
+                        <td class="text-end text-nowrap">{{ number_format($totalBerat, 2, ',', '.') }} L</td>
+                        <td></td>
+                        <td class="text-end text-success text-nowrap">Rp {{ number_format($totalDanaBersih, 0, ',', '.') }}</td>
                     </tr>
                 @endif
             </tfoot>

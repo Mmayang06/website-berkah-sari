@@ -10,7 +10,9 @@
         <div class="summary-card">
             <div class="summary-label">Belum Disetor</div>
             <div class="summary-value text-warning">{{ number_format($totalBelumSetorKg, 2, ',', '.') }}</div>
-            <div class="summary-unit">{{ $jumlahBelumSetor }} jenis ({{ $totalItemBelumSetor ?? $jumlahBelumSetor }} timbangan)</div>
+            <div class="summary-unit">
+                {{ $jumlahBelumSetor }} jenis ({{ $totalItemBelumSetor ?? $jumlahBelumSetor }} timbangan)@if(($totalBelumSetorLiter ?? 0) > 0) &bull; {{ number_format($totalBelumSetorLiter, 2, ',', '.') }} L @endif
+            </div>
         </div>
     </div>
     <div class="col-sm-6 col-lg-3">
@@ -37,7 +39,16 @@
     </div>
 </div>
 
-<div class="table-card-custom mb-4">
+<div class="d-flex flex-wrap gap-2 mb-3">
+    <button type="button" id="tabBtnSiapSetor" class="btn-custom btn-custom-primary js-penyetoran-tab" data-target="panelSiapSetor">
+        Siap Disetor ({{ $jumlahBelumSetor }})
+    </button>
+    <button type="button" id="tabBtnRiwayat" class="btn-custom btn-custom-light js-penyetoran-tab" data-target="panelRiwayat">
+        Riwayat Sudah Disetor ({{ $totalPenyetoran }})
+    </button>
+</div>
+
+<div id="panelSiapSetor" class="table-card-custom mb-4">
     <div class="table-header-control">
         <h6 class="tbl-title"><i class="fas fa-hourglass-half"></i> Rekap Siap Disetor ke Bank Sampah Induk</h6>
         <div class="d-flex gap-2 flex-wrap align-items-center">
@@ -45,9 +56,9 @@
                 <i class="bi bi-search table-search-icon"></i>
                 <input type="text" class="table-search-input" placeholder="Cari jenis sampah..." id="searchBelumSetor">
             </div>
-            <a href="{{ route($rolePrefix . '.penyetoran.export-bsi') }}" class="btn-table-action" title="Unduh daftar untuk pencocokan dengan BSI">
+            <button type="button" class="btn-table-action" data-bs-toggle="modal" data-bs-target="#modalPilihUnduhBsi" title="Unduh daftar Excel sesuai Bank Sampah Induk">
                 <i class="fas fa-file-excel text-success"></i> Unduh Daftar BSI
-            </a>
+            </button>
             <button type="button" class="btn-add-primary" id="btnOpenModalPenyetoran" {{ count($setoranBelumSetor) === 0 ? 'disabled' : '' }}>
                 Catat Penyetoran
             </button>
@@ -59,26 +70,40 @@
             <thead>
                 <tr>
                     <th style="width: 40px;">No</th>
-                    <th>Jenis Sampah</th>
-                    <th>Jumlah Timbangan</th>
-                    <th>Total Berat / Volume</th>
-                    <th class="text-center">Status</th>
+                    <th>Jenis</th>
+                    <th class="text-end">Berat</th>
+                    @foreach($daftarPengepul as $p)
+                        <th class="text-end text-nowrap">{{ $p->nama_pengepul }}</th>
+                    @endforeach
                 </tr>
             </thead>
             <tbody>
                 @forelse($setoranBelumSetor as $idx => $item)
                     <tr>
                         <td>{{ $idx + 1 }}</td>
-                        <td class="fw-bold text-dark">{{ $item->jenis_sampah }}</td>
-                        <td>{{ $item->jumlah_item ?? 1 }} timbangan</td>
-                        <td class="fw-bold">{{ number_format($item->berat, 2, ',', '.') }} <small class="text-muted">{{ $item->satuan }}</small></td>
-                        <td class="text-center">
-                            <span class="badge-table neutral">Belum disetor</span>
+                        <td>
+                            <div class="fw-bold text-dark">{{ $item->jenis_sampah }}</div>
+                            <div style="font-size: 0.72rem; color: #6C7E75;">{{ $item->jumlah_item ?? 1 }} timbangan &bull; Belum disetor</div>
                         </td>
+                        <td class="text-end fw-bold text-nowrap">{{ number_format($item->berat, 2, ',', '.') }} <small class="text-muted">{{ $item->satuan }}</small></td>
+                        @foreach($daftarPengepul as $p)
+                            @php
+                                $hargaMitra = (float) ($hargaSemuaPengepul[$p->id_pengepul][$item->id_kategori] ?? 0);
+                                $jumlahMitra = round((float) $item->berat * $hargaMitra, 0);
+                            @endphp
+                            <td class="text-end text-nowrap">
+                                @if($hargaMitra > 0)
+                                    <div class="fw-bold text-success">Rp {{ number_format($jumlahMitra, 0, ',', '.') }}</div>
+                                    <div style="font-size: 0.72rem; color: #6C7E75;">@ Rp {{ number_format($hargaMitra, 0, ',', '.') }}/{{ $item->satuan }}</div>
+                                @else
+                                    <span class="text-muted">-</span>
+                                @endif
+                            </td>
+                        @endforeach
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="5" class="empty-ph">
+                        <td colspan="{{ 3 + count($daftarPengepul) }}" class="empty-ph">
                             Semua setoran sudah disetor ke Bank Sampah Induk.
                         </td>
                     </tr>
@@ -88,9 +113,17 @@
             <tfoot style="background: #F8FAF9; font-weight: 700; border-top: 2px solid rgba(15,66,41,0.1);">
                 <tr>
                     <td colspan="2" class="text-center">TOTAL KESELURUHAN</td>
-                    <td>{{ $totalItemBelumSetor ?? collect($setoranBelumSetor)->sum('jumlah_item') }} timbangan</td>
-                    <td>{{ number_format($totalBelumSetorKg, 2, ',', '.') }} kg</td>
-                    <td></td>
+                    <td class="text-end text-nowrap">
+                        <div>{{ number_format($totalBelumSetorKg, 2, ',', '.') }} kg</div>
+                        @if(($totalBelumSetorLiter ?? 0) > 0)
+                            <div style="font-size: 0.78rem; color: #6C7E75;">+ {{ number_format($totalBelumSetorLiter, 2, ',', '.') }} Liter</div>
+                        @endif
+                    </td>
+                    @foreach($daftarPengepul as $p)
+                        <td class="text-end text-success text-nowrap">
+                            Rp {{ number_format($totalPerPengepul[$p->id_pengepul] ?? 0, 0, ',', '.') }}
+                        </td>
+                    @endforeach
                 </tr>
             </tfoot>
             @endif
@@ -105,7 +138,7 @@
     </div>
 </div>
 
-<div class="table-card-custom">
+<div id="panelRiwayat" class="table-card-custom" style="display: none;">
     <div class="table-header-control">
         <h6 class="tbl-title"><i class="fas fa-truck"></i> Riwayat Penyetoran ke Bank Sampah Induk</h6>
         <div class="table-search-box">
@@ -121,27 +154,27 @@
                     <th style="width: 40px;">No</th>
                     <th>Tanggal Setor</th>
                     <th>Bank Sampah Induk</th>
-                    <th>Total Volume</th>
-                    <th>Total Nilai</th>
+                    <th class="text-end">Total Berat</th>
+                    <th class="text-end">Total Nilai</th>
                     <th>Catatan</th>
                 </tr>
             </thead>
             <tbody>
                 @forelse($daftarPenyetoran as $idx => $row)
-                    <tr class="row-riwayat-penyetoran" data-item-id="{{ $row->id_penyetoran }}" style="cursor: pointer;" title="Klik untuk melihat detail penyetoran" data-detail="{{ json_encode($row->detail_payload) }}">
+                    <tr class="row-riwayat-penyetoran" data-item-id="{{ $row->id_penyetoran }}" style="cursor: pointer;" title="Klik untuk melihat rincian jenis, berat &amp; harga" data-detail="{{ json_encode($row->detail_payload) }}">
                         <td>{{ $idx + 1 }}</td>
-                        <td>{{ \Carbon\Carbon::parse($row->tanggal_setor)->format('d/m/Y') }}</td>
+                        <td class="text-nowrap">{{ \Carbon\Carbon::parse($row->tanggal_setor)->format('d/m/Y') }}</td>
                         <td class="fw-bold text-dark">{{ $row->nama_pengepul }}</td>
-                        <td>
+                        <td class="text-end text-nowrap">
                             {{ number_format($row->total_berat, 2, ',', '.') }}
                             <small class="text-muted">kg</small>
                         </td>
-                        <td class="fw-bold text-success">Rp {{ number_format($row->total_pendapatan, 0, ',', '.') }}</td>
+                        <td class="text-end fw-bold text-success text-nowrap">Rp {{ number_format($row->total_pendapatan, 0, ',', '.') }}</td>
                         <td>{{ $row->catatan ?: '-' }}</td>
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="6" class="text-center py-5 text-muted">
+                        <td colspan="6" class="empty-ph">
                             <i class="fas fa-truck d-block mb-2" style="font-size:2rem; opacity:0.3; color:var(--primary);"></i>
                             Belum ada riwayat penyetoran ke Bank Sampah Induk.
                         </td>
@@ -196,7 +229,16 @@
             </div>
         </div>
 
-        <div class="table-card-custom mb-4">
+        <div class="d-flex flex-wrap gap-2 mb-3">
+    <button type="button" id="tabBtnSiapSetor" class="btn-custom btn-custom-primary js-penyetoran-tab" data-target="panelSiapSetor">
+        Siap Disetor ({{ $jumlahBelumSetor }})
+    </button>
+    <button type="button" id="tabBtnRiwayat" class="btn-custom btn-custom-light js-penyetoran-tab" data-target="panelRiwayat">
+        Riwayat Sudah Disetor ({{ $totalPenyetoran }})
+    </button>
+</div>
+
+<div id="panelSiapSetor" class="table-card-custom mb-4">
             <div class="table-header-control">
                 <h6 class="tbl-title">Rincian per Jenis Sampah</h6>
             </div>
@@ -205,12 +247,21 @@
                     <thead>
                         <tr>
                             <th style="width: 45px;">No</th>
-                            <th>Jenis Sampah</th>
-                            <th>Volume / Berat</th>
-                            <th>Nilai</th>
+                            <th>Jenis</th>
+                            <th class="text-end">Berat</th>
+                            <th class="text-end">Harga (Rp)</th>
+                            <th class="text-end">Jumlah (Rp)</th>
                         </tr>
                     </thead>
                     <tbody id="detailItemsBody"></tbody>
+                    <tfoot style="background: #F8FAF9; font-weight: 700; border-top: 2px solid rgba(15,66,41,0.1);">
+                        <tr>
+                            <td colspan="2" class="text-center">TOTAL</td>
+                            <td class="text-end" id="detailFooterBerat">0 kg</td>
+                            <td></td>
+                            <td class="text-end text-success" id="detailFooterNilai">Rp 0</td>
+                        </tr>
+                    </tfoot>
                 </table>
             </div>
         </div>
@@ -271,29 +322,33 @@
                     </div>
                 </div>
 
-                <div class="border rounded p-2 mb-4" style="max-height: 260px; overflow-y: auto; background: #fafdfa;">
+                <div class="border rounded p-2 mb-4" style="max-height: 280px; overflow-y: auto; background: #fafdfa;">
                     <table class="table table-sm align-middle mb-0" id="tblPilihSetoran" style="font-size: 0.85rem;">
                         <thead class="text-muted" style="border-bottom: 2px solid #e2ece2;">
                             <tr>
                                 <th style="width: 35px;"></th>
-                                <th>Jenis Sampah</th>
-                                <th>Jumlah Timbangan</th>
-                                <th class="text-end">Total Berat / Volume</th>
+                                <th>Jenis</th>
+                                <th class="text-end">Berat</th>
+                                <th class="text-end" style="width: 135px;">Harga (Rp)</th>
+                                <th class="text-end">Jumlah (Rp)</th>
                             </tr>
                         </thead>
                         <tbody>
                             @forelse($setoranBelumSetor as $item)
-                                <tr class="row-setoran-item" data-kelompok="{{ $item->kelompok }}">
+                                <tr class="row-setoran-item" data-kelompok="{{ $item->kelompok }}" data-kategori-id="{{ $item->id_kategori }}" data-berat="{{ (float) $item->berat }}">
                                     <td>
-                                        <input class="form-check-input check-item-setoran" type="checkbox" name="id_kategoris[]" value="{{ $item->id_kategori }}" data-berat="{{ $item->berat }}">
+                                        <input class="form-check-input check-item-setoran" type="checkbox" name="id_kategoris[]" value="{{ $item->id_kategori }}" data-berat="{{ (float) $item->berat }}">
                                     </td>
                                     <td class="fw-bold">{{ $item->jenis_sampah }}</td>
-                                    <td>{{ $item->jumlah_item ?? 1 }} timbangan</td>
-                                    <td class="text-end fw-bold">{{ number_format($item->berat, 2, ',', '.') }} {{ $item->satuan }}</td>
+                                    <td class="text-end text-nowrap">{{ number_format($item->berat, 2, ',', '.') }} {{ $item->satuan }}</td>
+                                    <td>
+                                        <input type="number" min="0" step="100" name="harga_satuan[{{ $item->id_kategori }}]" class="form-control form-control-sm text-end input-harga-satuan" placeholder="0" style="border-radius: 6px; font-size: .82rem;">
+                                    </td>
+                                    <td class="text-end fw-bold text-success text-nowrap row-estimasi-jumlah">Rp 0</td>
                                 </tr>
                             @empty
                                 <tr id="emptySetoranRow">
-                                    <td colspan="4" class="text-center py-4 text-muted">
+                                    <td colspan="5" class="text-center py-4 text-muted">
                                         Tidak ada data setoran yang belum disetor.
                                     </td>
                                 </tr>
@@ -311,6 +366,56 @@
     </div>
 </div>
 
+<div class="modal fade" id="modalPilihUnduhBsi" tabindex="-1" aria-labelledby="modalPilihUnduhBsiLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 500px;">
+        <div class="modal-content modal-card-custom">
+            <div class="d-flex justify-content-between align-items-start mb-4 pb-3 border-bottom">
+                <div>
+                    <h5 class="card-title mb-1" id="modalPilihUnduhBsiLabel" style="font-family: 'Jost', sans-serif; font-size: 1.15rem; color: var(--dark); font-weight: 700;">
+                        Unduh Daftar untuk Bank Sampah Induk
+                    </h5>
+                    <div class="text-muted small">Klik salah satu mitra untuk langsung mengunduh file Excel</div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+
+            <div class="d-grid gap-2 mb-4">
+                @foreach($daftarPengepul as $p)
+                    <a href="{{ route($rolePrefix . '.penyetoran.export-bsi', ['id_pengepul' => $p->id_pengepul]) }}"
+                       class="card-spark card-spark-hover d-flex justify-content-between align-items-center text-decoration-none px-3 py-3 js-close-unduh-bsi"
+                       style="border-radius: 12px;">
+                        <div>
+                            <div class="fw-bold" style="color: var(--dark); font-size: .92rem;">{{ $p->nama_pengepul }}</div>
+                            <div style="font-size: .75rem; color: #6C7E75;">
+                                Estimasi nilai: <strong class="text-success">Rp {{ number_format($totalPerPengepul[$p->id_pengepul] ?? 0, 0, ',', '.') }}</strong>
+                            </div>
+                        </div>
+                        <span class="btn-table-action" style="pointer-events: none;">
+                            <i class="fas fa-file-excel text-success"></i> Unduh
+                        </span>
+                    </a>
+                @endforeach
+
+                <a href="{{ route($rolePrefix . '.penyetoran.export-bsi') }}"
+                   class="card-spark card-spark-hover d-flex justify-content-between align-items-center text-decoration-none px-3 py-3 js-close-unduh-bsi"
+                   style="border-radius: 12px; background: #F8FAF9;">
+                    <div>
+                        <div class="fw-bold" style="color: var(--dark); font-size: .9rem;">Daftar Jenis &amp; Berat Saja</div>
+                        <div style="font-size: .75rem; color: #6C7E75;">Tanpa kolom harga jual (untuk pencatatan manual)</div>
+                    </div>
+                    <span class="btn-table-action" style="pointer-events: none;">
+                        <i class="fas fa-file-excel text-success"></i> Unduh
+                    </span>
+                </a>
+            </div>
+
+            <div class="d-flex justify-content-end pt-3 border-top">
+                <button type="button" class="btn-custom btn-custom-light" data-bs-dismiss="modal">Tutup</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 @push('scripts')
 <script>
     document.addEventListener('DOMContentLoaded', function() {
@@ -319,20 +424,95 @@
         var rows = document.querySelectorAll('.row-setoran-item');
         var checkboxes = document.querySelectorAll('.check-item-setoran');
         var modalPenyetoranEl = document.getElementById('modalPenyetoran');
+        var modalMitraSelect = document.getElementById('id_pengepul');
+        var modalPilihUnduhEl = document.getElementById('modalPilihUnduhBsi');
         var exportBaseUrl = @json(route($rolePrefix . '.penyetoran.export-bsi'));
+        var hargaKatalog = @json($hargaSemuaPengepul ?? []);
+        var focusId = @json(session('focus_id'));
 
-        function updateCounter() {
+        function switchPenyetoranTab(targetId) {
+            var panels = ['panelSiapSetor', 'panelRiwayat'];
+            panels.forEach(function(id) {
+                var el = document.getElementById(id);
+                if (el) el.style.display = (id === targetId) ? '' : 'none';
+            });
+            document.querySelectorAll('.js-penyetoran-tab').forEach(function(btn) {
+                var isActive = btn.getAttribute('data-target') === targetId;
+                btn.classList.toggle('btn-custom-primary', isActive);
+                btn.classList.toggle('btn-custom-light', !isActive);
+            });
+        }
+
+        document.querySelectorAll('.js-penyetoran-tab').forEach(function(btn) {
+            btn.addEventListener('click', function() {
+                switchPenyetoranTab(this.getAttribute('data-target'));
+            });
+        });
+
+        if (focusId) {
+            switchPenyetoranTab('panelRiwayat');
+        }
+
+        function formatRupiah(num) {
+            return 'Rp ' + Math.round(num || 0).toLocaleString('id-ID');
+        }
+
+        document.querySelectorAll('.js-close-unduh-bsi').forEach(function(link) {
+            link.addEventListener('click', function() {
+                if (modalPilihUnduhEl && typeof bootstrap !== 'undefined') {
+                    var modal = bootstrap.Modal.getInstance(modalPilihUnduhEl);
+                    if (modal) modal.hide();
+                }
+            });
+        });
+
+        function updateModalAmounts() {
             var checked = document.querySelectorAll('.check-item-setoran:checked');
             var totalBerat = 0;
-            checked.forEach(function(cb) {
-                totalBerat += parseFloat(cb.getAttribute('data-berat') || 0);
+            var totalEstimasi = 0;
+
+            rows.forEach(function(row) {
+                var cb = row.querySelector('.check-item-setoran');
+                var hargaInput = row.querySelector('.input-harga-satuan');
+                var jumlahCell = row.querySelector('.row-estimasi-jumlah');
+                var berat = parseFloat(row.getAttribute('data-berat') || 0);
+                var harga = parseFloat(hargaInput ? (hargaInput.value || 0) : 0);
+                var sub = Math.round(berat * harga);
+
+                if (jumlahCell) {
+                    jumlahCell.textContent = formatRupiah(sub);
+                }
+
+                if (cb && cb.checked) {
+                    totalBerat += berat;
+                    totalEstimasi += sub;
+                }
             });
+
             if (checkAll) {
                 checkAll.checked = checkboxes.length > 0 && checked.length === checkboxes.length;
             }
             if (counter) {
-                counter.textContent = checked.length + ' jenis dipilih (' + totalBerat.toFixed(2) + ' kg)';
+                counter.textContent = checked.length + ' jenis (' + totalBerat.toFixed(2) + ' kg) • ' + formatRupiah(totalEstimasi);
             }
+        }
+
+        function fillModalPricesFromMitra(mitraId) {
+            var catalog = mitraId ? (hargaKatalog[mitraId] || {}) : {};
+            rows.forEach(function(row) {
+                var katId = row.getAttribute('data-kategori-id');
+                var hargaInput = row.querySelector('.input-harga-satuan');
+                if (hargaInput) {
+                    hargaInput.value = catalog[katId] !== undefined ? catalog[katId] : 0;
+                }
+            });
+            updateModalAmounts();
+        }
+
+        if (modalMitraSelect) {
+            modalMitraSelect.addEventListener('change', function() {
+                fillModalPricesFromMitra(this.value);
+            });
         }
 
         function openPenyetoranModal() {
@@ -346,7 +526,11 @@
         if (btnOpen) {
             btnOpen.addEventListener('click', function() {
                 checkboxes.forEach(function(cb) { cb.checked = true; });
-                updateCounter();
+                if (modalMitraSelect && modalMitraSelect.value) {
+                    fillModalPricesFromMitra(modalMitraSelect.value);
+                } else {
+                    updateModalAmounts();
+                }
                 openPenyetoranModal();
             });
         }
@@ -358,22 +542,26 @@
                     var cb = row.querySelector('.check-item-setoran');
                     if (cb) cb.checked = isChecked;
                 });
-                updateCounter();
+                updateModalAmounts();
             });
         }
 
         checkboxes.forEach(function(cb) {
-            cb.addEventListener('change', updateCounter);
+            cb.addEventListener('change', updateModalAmounts);
+        });
+
+        document.querySelectorAll('.input-harga-satuan').forEach(function(inp) {
+            inp.addEventListener('input', updateModalAmounts);
         });
 
         rows.forEach(function(row) {
             row.style.cursor = 'pointer';
             row.addEventListener('click', function(e) {
-                if (e.target && e.target.classList.contains('check-item-setoran')) return;
+                if (e.target && e.target.closest('.check-item-setoran, .input-harga-satuan')) return;
                 var cb = this.querySelector('.check-item-setoran');
                 if (cb) {
                     cb.checked = !cb.checked;
-                    updateCounter();
+                    updateModalAmounts();
                 }
             });
         });
@@ -402,6 +590,8 @@
                 document.getElementById('detailJumlahItem').textContent = items.length + ' jenis sampah';
                 document.getElementById('detailTotalNilai').textContent = detail.total_nilai || 'Rp 0';
                 document.getElementById('detailCatatan').textContent = 'Catatan: ' + (detail.catatan || '-');
+                document.getElementById('detailFooterBerat').textContent = detail.total_berat || '0 kg';
+                document.getElementById('detailFooterNilai').textContent = detail.total_nilai || 'Rp 0';
 
                 var btnExportDetail = document.getElementById('btnExportDetailBsi');
                 if (btnExportDetail && detail.id_penyetoran) {
@@ -414,7 +604,7 @@
                 if (items.length === 0) {
                     var emptyRow = document.createElement('tr');
                     var emptyTd = document.createElement('td');
-                    emptyTd.colSpan = 4;
+                    emptyTd.colSpan = 5;
                     emptyTd.className = 'text-center py-4 text-muted';
                     emptyTd.textContent = 'Tidak ada rincian jenis sampah untuk penyetoran ini.';
                     emptyRow.appendChild(emptyTd);
@@ -424,8 +614,9 @@
                         var r = document.createElement('tr');
                         r.appendChild(buildCell(String(i + 1)));
                         r.appendChild(buildCell(item.jenis || '-', 'fw-bold text-dark'));
-                        r.appendChild(buildCell(item.berat || '-', 'fw-bold'));
-                        r.appendChild(buildCell(item.nilai || '-', 'fw-bold text-success'));
+                        r.appendChild(buildCell(item.berat || '-', 'text-end fw-bold'));
+                        r.appendChild(buildCell(item.harga || 'Rp 0', 'text-end'));
+                        r.appendChild(buildCell(item.nilai || '-', 'text-end fw-bold text-success'));
                         bodyEl.appendChild(r);
                     });
                 }

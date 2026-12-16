@@ -126,29 +126,55 @@ class LaporanController extends Controller
                 $query->where('l.nama_lingkungan', $lingkungan);
             }
 
-            $items = $query->select(
-                'd.id_donatur',
-                'd.nama_donatur',
-                DB::raw('COALESCE(l.nama_lingkungan, "-") as nama_lingkungan'),
-                DB::raw("SUM(CASE WHEN YEAR(s.tanggal) = {$s1['tahun']} AND MONTH(s.tanggal) = {$s1['bulan']} THEN ds.harga_total ELSE 0 END) as bulan_1"),
-                DB::raw("SUM(CASE WHEN YEAR(s.tanggal) = {$s2['tahun']} AND MONTH(s.tanggal) = {$s2['bulan']} THEN ds.harga_total ELSE 0 END) as bulan_2"),
-                DB::raw("SUM(CASE WHEN YEAR(s.tanggal) = {$s3['tahun']} AND MONTH(s.tanggal) = {$s3['bulan']} THEN ds.harga_total ELSE 0 END) as bulan_3"),
-                DB::raw("SUM(CASE WHEN YEAR(s.tanggal) = {$s1['tahun']} AND MONTH(s.tanggal) = {$s1['bulan']} THEN ds.total ELSE 0 END) as vol_1"),
-                DB::raw("SUM(CASE WHEN YEAR(s.tanggal) = {$s2['tahun']} AND MONTH(s.tanggal) = {$s2['bulan']} THEN ds.total ELSE 0 END) as vol_2"),
-                DB::raw("SUM(CASE WHEN YEAR(s.tanggal) = {$s3['tahun']} AND MONTH(s.tanggal) = {$s3['bulan']} THEN ds.total ELSE 0 END) as vol_3"),
+            $slotCols = [];
+            foreach ([$s1, $s2, $s3] as $idx => $slot) {
+                $n = $idx + 1;
+                $cond = "YEAR(s.tanggal) = {$slot['tahun']} AND MONTH(s.tanggal) = {$slot['bulan']}";
+                $slotCols[] = DB::raw("SUM(CASE WHEN {$cond} THEN ds.harga_total ELSE 0 END) as kotor_{$n}");
+                $slotCols[] = DB::raw("ROUND(SUM(CASE WHEN {$cond} THEN ds.harga_total * COALESCE(ds.persen_operasional, 10) / 100 ELSE 0 END), 0) as pot_{$n}");
+                $slotCols[] = DB::raw("SUM(CASE WHEN {$cond} THEN ds.total ELSE 0 END) as vol_{$n}");
+            }
+
+            $items = $query->select(array_merge([
+                DB::raw('COALESCE(l.nama_lingkungan, d.nama_donatur, "-") as nama_lingkungan'),
+                'k.id_kategori',
+                'k.jenis as jenis_sampah',
+                'k.satuan',
+            ], $slotCols, [
                 DB::raw('SUM(ds.harga_total) as total_nilai'),
                 DB::raw('SUM(ds.total) as total_berat'),
                 DB::raw($this->sqlPotonganSumExpr('ds.harga_total', 'ds.persen_operasional') . ' as potongan_ops'),
                 DB::raw('MIN(CASE WHEN ds.harga_total > 0 THEN COALESCE(ds.persen_operasional, 10) END) as min_persen'),
-                DB::raw('MAX(CASE WHEN ds.harga_total > 0 THEN COALESCE(ds.persen_operasional, 10) END) as max_persen')
-            )
-            ->groupBy('d.id_donatur', 'd.nama_donatur', 'l.nama_lingkungan')
-            ->orderBy('d.nama_donatur', 'asc')
+                DB::raw('MAX(CASE WHEN ds.harga_total > 0 THEN COALESCE(ds.persen_operasional, 10) END) as max_persen'),
+                DB::raw('MIN(CASE WHEN ds.harga_total > 0 AND ds.total > 0 THEN ROUND((ds.harga_total * (100 - COALESCE(ds.persen_operasional, 10)) / 100) / ds.total, 0) END) as min_harga_nett'),
+                DB::raw('MAX(CASE WHEN ds.harga_total > 0 AND ds.total > 0 THEN ROUND((ds.harga_total * (100 - COALESCE(ds.persen_operasional, 10)) / 100) / ds.total, 0) END) as max_harga_nett'),
+            ]))
+            ->groupBy(DB::raw('COALESCE(l.nama_lingkungan, d.nama_donatur, "-")'), 'k.id_kategori', 'k.jenis', 'k.satuan')
+            ->orderBy('nama_lingkungan', 'asc')
+            ->orderBy('k.jenis', 'asc')
             ->get();
 
             $persenValues = collect();
             foreach ($items as $item) {
-                $item->dana_bersih = max(0, (float) $item->total_nilai - (float) $item->potongan_ops);
+                $item->bulan_1 = max(0, (float) $item->kotor_1 - (float) $item->pot_1);
+                $item->bulan_2 = max(0, (float) $item->kotor_2 - (float) $item->pot_2);
+                $item->bulan_3 = max(0, (float) $item->kotor_3 - (float) $item->pot_3);
+                $item->vol_1 = (float) $item->vol_1;
+                $item->vol_2 = (float) $item->vol_2;
+                $item->vol_3 = (float) $item->vol_3;
+                $item->dana_bersih = $item->bulan_1 + $item->bulan_2 + $item->bulan_3;
+                $item->harga_nett = ((float) $item->total_berat > 0 && $item->dana_bersih > 0)
+                    ? round($item->dana_bersih / (float) $item->total_berat, 0)
+                    : 0;
+                if ($item->min_harga_nett !== null) {
+                    $minH = (float) $item->min_harga_nett;
+                    $maxH = (float) $item->max_harga_nett;
+                    $item->harga_nett_label = abs($minH - $maxH) < 1
+                        ? 'Rp ' . number_format($minH, 0, ',', '.')
+                        : 'Rp ' . number_format($minH, 0, ',', '.') . '–' . number_format($maxH, 0, ',', '.');
+                } else {
+                    $item->harga_nett_label = '-';
+                }
                 if ($item->min_persen !== null) {
                     $persenValues->push($item->min_persen);
                     $persenValues->push($item->max_persen);
@@ -156,13 +182,16 @@ class LaporanController extends Controller
             }
 
             $totalBerat = $items->sum('total_berat');
+            $totalVol1 = (float) $items->sum('vol_1');
+            $totalVol2 = (float) $items->sum('vol_2');
+            $totalVol3 = (float) $items->sum('vol_3');
             $totalNilai = $items->sum('total_nilai');
             $potonganOperasional = (float) $items->sum('potongan_ops');
             $totalDanaBersih = (float) $items->sum('dana_bersih');
-            $totalDonatur = $items->count();
+            $totalDonatur = $items->pluck('nama_lingkungan')->unique()->count();
             $persenPeriode = $this->describePeriodPersen($persenValues, $activePersen);
 
-            return compact('items', 'totalBerat', 'totalNilai', 'potonganOperasional', 'totalDanaBersih', 'totalDonatur', 'persenPeriode', 'activePersen');
+            return compact('items', 'totalBerat', 'totalVol1', 'totalVol2', 'totalVol3', 'totalNilai', 'potonganOperasional', 'totalDanaBersih', 'totalDonatur', 'persenPeriode', 'activePersen');
         } else {
             $query = DB::table('setoran_sampah as s')
                 ->join('donatur as d', 's.id_donatur', '=', 'd.id_donatur')
@@ -183,8 +212,9 @@ class LaporanController extends Controller
                 's.id_setoran',
                 's.tanggal',
                 'd.nama_donatur',
-                DB::raw('COALESCE(l.nama_lingkungan, "-") as nama_lingkungan'),
+                DB::raw('COALESCE(l.nama_lingkungan, d.nama_donatur, "-") as nama_lingkungan'),
                 'k.jenis as jenis_sampah',
+                'k.satuan',
                 'ds.total as berat',
                 'ds.harga_total as total_nilai',
                 DB::raw('ROUND(ds.harga_total * COALESCE(ds.persen_operasional, 10) / 100, 0) as potongan_ops'),
@@ -202,6 +232,9 @@ class LaporanController extends Controller
                 $item->dana_bersih = $hasVal
                     ? max(0, (float) $item->total_nilai - (float) $item->potongan_ops)
                     : 0;
+                $item->harga_nett = ($hasVal && (float) $item->berat > 0)
+                    ? round($item->dana_bersih / (float) $item->berat, 0)
+                    : 0;
                 if ($hasVal) {
                     $persenValues->push($item->persen_operasional);
                 }
@@ -211,7 +244,7 @@ class LaporanController extends Controller
             $totalNilai = $items->sum('total_nilai');
             $potonganOperasional = (float) $items->sum('potongan_ops');
             $totalDanaBersih = (float) $items->sum('dana_bersih');
-            $totalDonatur = $items->pluck('nama_donatur')->unique()->count();
+            $totalDonatur = $items->pluck('nama_lingkungan')->unique()->count();
             $persenPeriode = $this->describePeriodPersen($persenValues, $activePersen);
 
             return compact('items', 'totalBerat', 'totalNilai', 'potonganOperasional', 'totalDanaBersih', 'totalDonatur', 'persenPeriode', 'activePersen');
@@ -298,7 +331,16 @@ class LaporanController extends Controller
             ->orderBy('nama_lingkungan')
             ->pluck('nama_lingkungan');
 
-        return view("{$role}.laporan-bank-sampah", array_merge($params, $data, compact('daftarLingkungan')));
+        $activeTab = ($role === 'ketua' && $request->get('tab') === 'penyaluran') ? 'penyaluran' : 'laporan';
+        $penyaluranData = $role === 'ketua'
+            ? app(TabunganLingkunganController::class)->buildIndexData($request)
+            : [];
+
+        return view("{$role}.laporan-bank-sampah", array_merge(
+            $params,
+            $data,
+            compact('daftarLingkungan', 'activeTab', 'penyaluranData')
+        ));
     }
 
     public function minyakJelantah(Request $request)
@@ -400,8 +442,8 @@ class LaporanController extends Controller
     private function buildSetoranExportRows(string $title, string $unitHeader, array $params, array $data): array
     {
         $isTriwulan = $params['tipe'] === 'triwulan';
-        $includeJenis = $unitHeader === 'Berat (kg)';
-        $colCount = $isTriwulan ? ($includeJenis ? 8 : 7) : ($includeJenis ? 8 : 6);
+        $unitShort = $unitHeader === 'Berat (kg)' ? 'kg' : 'L';
+        $colCount = $isTriwulan ? 12 : 7;
         $rows = [
             [['v' => $title, 's' => Xlsx::STYLE_TITLE, 'colspan' => $colCount]],
             [['v' => 'Periode: ' . $params['labelPeriode'], 's' => Xlsx::STYLE_SUBTITLE, 'colspan' => $colCount]],
@@ -411,103 +453,91 @@ class LaporanController extends Controller
         if ($isTriwulan) {
             $headerRow = [
                 ['v' => 'No', 's' => Xlsx::STYLE_HEADER],
-                ['v' => 'Nama Donatur', 's' => Xlsx::STYLE_HEADER],
-                ['v' => 'Nasabah', 's' => Xlsx::STYLE_HEADER],
+                ['v' => 'Nama Nasabah', 's' => Xlsx::STYLE_HEADER],
+                ['v' => 'Jenis', 's' => Xlsx::STYLE_HEADER],
+                ['v' => $params['namaBulan'][0] . " ({$unitShort})", 's' => Xlsx::STYLE_HEADER],
                 ['v' => $params['namaBulan'][0] . ' (Rp)', 's' => Xlsx::STYLE_HEADER],
+                ['v' => $params['namaBulan'][1] . " ({$unitShort})", 's' => Xlsx::STYLE_HEADER],
                 ['v' => $params['namaBulan'][1] . ' (Rp)', 's' => Xlsx::STYLE_HEADER],
+                ['v' => $params['namaBulan'][2] . " ({$unitShort})", 's' => Xlsx::STYLE_HEADER],
                 ['v' => $params['namaBulan'][2] . ' (Rp)', 's' => Xlsx::STYLE_HEADER],
-                ['v' => 'Jumlah Total (Rp)', 's' => Xlsx::STYLE_HEADER],
+                ['v' => 'Harga (Rp)', 's' => Xlsx::STYLE_HEADER],
+                ['v' => "Total ({$unitShort})", 's' => Xlsx::STYLE_HEADER],
+                ['v' => 'Total (Rp)', 's' => Xlsx::STYLE_HEADER],
             ];
-            $widths = [6, 26, 22, 18, 18, 18, 20];
-            if ($includeJenis) {
-                $headerRow[] = ['v' => 'Dana Bersih Nasabah (' . $data['persenPeriode']['bersih'] . ') (Rp)', 's' => Xlsx::STYLE_HEADER];
-                $widths[] = 26;
-            }
+            $widths = [6, 22, 16, 14, 16, 14, 16, 14, 16, 16, 14, 18];
             $rows[] = $headerRow;
 
             foreach ($data['items'] as $i => $row) {
-                $r = [
+                $rows[] = [
                     ['v' => $i + 1, 's' => Xlsx::STYLE_TEXT_CENTER],
-                    ['v' => $row->nama_donatur, 's' => Xlsx::STYLE_TEXT_LEFT],
                     ['v' => $row->nama_lingkungan, 's' => Xlsx::STYLE_TEXT_LEFT],
+                    ['v' => $row->jenis_sampah, 's' => Xlsx::STYLE_TEXT_LEFT],
+                    ['v' => (float) $row->vol_1, 's' => Xlsx::STYLE_DEC_RIGHT],
                     ['v' => (float) $row->bulan_1, 's' => Xlsx::STYLE_INT_RIGHT],
+                    ['v' => (float) $row->vol_2, 's' => Xlsx::STYLE_DEC_RIGHT],
                     ['v' => (float) $row->bulan_2, 's' => Xlsx::STYLE_INT_RIGHT],
+                    ['v' => (float) $row->vol_3, 's' => Xlsx::STYLE_DEC_RIGHT],
                     ['v' => (float) $row->bulan_3, 's' => Xlsx::STYLE_INT_RIGHT],
-                    ['v' => (float) $row->total_nilai, 's' => Xlsx::STYLE_INT_BOLD_RIGHT],
+                    ['v' => (float) ($row->harga_nett ?? 0), 's' => Xlsx::STYLE_INT_RIGHT],
+                    ['v' => (float) $row->total_berat, 's' => Xlsx::STYLE_DEC_RIGHT],
+                    ['v' => (float) $row->dana_bersih, 's' => Xlsx::STYLE_INT_BOLD_RIGHT],
                 ];
-                if ($includeJenis) {
-                    $r[] = ['v' => (float) $row->dana_bersih, 's' => Xlsx::STYLE_INT_BOLD_RIGHT];
-                }
-                $rows[] = $r;
             }
 
             if (count($data['items']) === 0) {
                 $rows[] = [['v' => 'Tidak ada data untuk periode ini', 's' => Xlsx::STYLE_TEXT_CENTER, 'colspan' => $colCount]];
             } else {
-                $totalRow = [
+                $rows[] = [
                     ['v' => 'TOTAL', 's' => Xlsx::STYLE_TOTAL_CENTER, 'colspan' => 3],
+                    ['v' => (float) $data['items']->sum('vol_1'), 's' => Xlsx::STYLE_TOTAL_DEC_RIGHT],
                     ['v' => (float) $data['items']->sum('bulan_1'), 's' => Xlsx::STYLE_TOTAL_INT_RIGHT],
+                    ['v' => (float) $data['items']->sum('vol_2'), 's' => Xlsx::STYLE_TOTAL_DEC_RIGHT],
                     ['v' => (float) $data['items']->sum('bulan_2'), 's' => Xlsx::STYLE_TOTAL_INT_RIGHT],
+                    ['v' => (float) $data['items']->sum('vol_3'), 's' => Xlsx::STYLE_TOTAL_DEC_RIGHT],
                     ['v' => (float) $data['items']->sum('bulan_3'), 's' => Xlsx::STYLE_TOTAL_INT_RIGHT],
-                    ['v' => (float) $data['totalNilai'], 's' => Xlsx::STYLE_TOTAL_INT_RIGHT],
+                    ['v' => '', 's' => Xlsx::STYLE_TOTAL_CENTER],
+                    ['v' => (float) $data['totalBerat'], 's' => Xlsx::STYLE_TOTAL_DEC_RIGHT],
+                    ['v' => (float) $data['totalDanaBersih'], 's' => Xlsx::STYLE_TOTAL_INT_RIGHT],
                 ];
-                if ($includeJenis) {
-                    $totalRow[] = ['v' => (float) $data['totalDanaBersih'], 's' => Xlsx::STYLE_TOTAL_INT_RIGHT];
-                }
-                $rows[] = $totalRow;
             }
 
             return [$rows, $widths];
         }
 
-        $headerRow = [
+        $rows[] = [
             ['v' => 'No', 's' => Xlsx::STYLE_HEADER],
             ['v' => 'Tanggal', 's' => Xlsx::STYLE_HEADER],
-            ['v' => 'Nama Donatur', 's' => Xlsx::STYLE_HEADER],
-            ['v' => 'Nasabah', 's' => Xlsx::STYLE_HEADER],
+            ['v' => 'Nama Nasabah', 's' => Xlsx::STYLE_HEADER],
+            ['v' => 'Jenis', 's' => Xlsx::STYLE_HEADER],
+            ['v' => $unitHeader, 's' => Xlsx::STYLE_HEADER],
+            ['v' => 'Harga (Rp)', 's' => Xlsx::STYLE_HEADER],
+            ['v' => 'Total (Rp)', 's' => Xlsx::STYLE_HEADER],
         ];
-        if ($includeJenis) {
-            $headerRow[] = ['v' => 'Jenis Sampah', 's' => Xlsx::STYLE_HEADER];
-        }
-        $headerRow[] = ['v' => $unitHeader, 's' => Xlsx::STYLE_HEADER];
-        $headerRow[] = ['v' => 'Total Nilai (Rp)', 's' => Xlsx::STYLE_HEADER];
-        if ($includeJenis) {
-            $headerRow[] = ['v' => 'Dana Bersih Nasabah (' . $data['persenPeriode']['bersih'] . ') (Rp)', 's' => Xlsx::STYLE_HEADER];
-        }
-        $rows[] = $headerRow;
 
-        $widths = $includeJenis ? [6, 14, 24, 22, 18, 15, 18, 24] : [6, 14, 26, 24, 16, 18];
+        $widths = [6, 14, 24, 18, 16, 16, 18];
 
         foreach ($data['items'] as $i => $row) {
-            $r = [
+            $rows[] = [
                 ['v' => $i + 1, 's' => Xlsx::STYLE_TEXT_CENTER],
                 ['v' => Carbon::parse($row->tanggal)->format('d/m/Y'), 's' => Xlsx::STYLE_TEXT_CENTER],
-                ['v' => $row->nama_donatur, 's' => Xlsx::STYLE_TEXT_LEFT],
                 ['v' => $row->nama_lingkungan, 's' => Xlsx::STYLE_TEXT_LEFT],
+                ['v' => $row->jenis_sampah, 's' => Xlsx::STYLE_TEXT_LEFT],
+                ['v' => (float) $row->berat, 's' => Xlsx::STYLE_DEC_RIGHT],
+                ['v' => (float) ($row->harga_nett ?? 0), 's' => Xlsx::STYLE_INT_RIGHT],
+                ['v' => (float) $row->dana_bersih, 's' => Xlsx::STYLE_INT_BOLD_RIGHT],
             ];
-            if ($includeJenis) {
-                $r[] = ['v' => $row->jenis_sampah, 's' => Xlsx::STYLE_TEXT_LEFT];
-            }
-            $r[] = ['v' => (float) $row->berat, 's' => Xlsx::STYLE_DEC_RIGHT];
-            $r[] = ['v' => (float) $row->total_nilai, 's' => Xlsx::STYLE_INT_RIGHT];
-            if ($includeJenis) {
-                $r[] = ['v' => (float) $row->dana_bersih, 's' => Xlsx::STYLE_INT_BOLD_RIGHT];
-            }
-            $rows[] = $r;
         }
 
         if (count($data['items']) === 0) {
             $rows[] = [['v' => 'Tidak ada data untuk periode ini', 's' => Xlsx::STYLE_TEXT_CENTER, 'colspan' => $colCount]];
         } else {
-            $totalRow = [
-                ['v' => 'TOTAL', 's' => Xlsx::STYLE_TOTAL_CENTER, 'colspan' => $includeJenis ? 5 : 4],
+            $rows[] = [
+                ['v' => 'TOTAL', 's' => Xlsx::STYLE_TOTAL_CENTER, 'colspan' => 4],
                 ['v' => (float) $data['totalBerat'], 's' => Xlsx::STYLE_TOTAL_DEC_RIGHT],
-                ['v' => (float) $data['totalNilai'], 's' => Xlsx::STYLE_TOTAL_INT_RIGHT],
+                ['v' => '', 's' => Xlsx::STYLE_TOTAL_CENTER],
+                ['v' => (float) $data['totalDanaBersih'], 's' => Xlsx::STYLE_TOTAL_INT_RIGHT],
             ];
-            if ($includeJenis) {
-                $totalRow[] = ['v' => (float) $data['totalDanaBersih'], 's' => Xlsx::STYLE_TOTAL_INT_RIGHT];
-            }
-            $rows[] = $totalRow;
         }
 
         return [$rows, $widths];
@@ -517,9 +547,9 @@ class LaporanController extends Controller
     {
         $params = $this->getFilterParams($request);
         $data = $this->getLaporanSetoranData('Sampah', $params);
-        [$rows, $widths] = $this->buildSetoranExportRows('REKAP BANK SAMPAH SILIH ASIH', 'Berat (kg)', $params, $data);
+        [$rows, $widths] = $this->buildSetoranExportRows('REKAP DANA NASABAH SILIH ASIH', 'Berat (kg)', $params, $data);
 
-        return $this->downloadXlsx('Laporan_Bank_Sampah', $params['labelPeriode'], $rows, $widths, 'Bank Sampah');
+        return $this->downloadXlsx('Laporan_Dana_Nasabah', $params['labelPeriode'], $rows, $widths, 'Dana Nasabah');
     }
 
     public function exportMinyakJelantah(Request $request)
@@ -647,8 +677,6 @@ class LaporanController extends Controller
         // saldo kas sebelum bulan yang dipilih
         $pemasukanLalu = (float) DB::table('setoran_sampah as s')
             ->join('detail_setoran as ds', 's.id_setoran', '=', 'ds.id_setoran')
-            ->join('kategori_sampah as k', 'ds.id_kategori', '=', 'k.id_kategori')
-            ->where('k.kelompok', 'Sampah')
             ->where('s.tanggal', '<', $tglAwalBulan)
             ->sum('ds.harga_total');
 
@@ -674,8 +702,6 @@ class LaporanController extends Controller
             ->join('donatur as d', 's.id_donatur', '=', 'd.id_donatur')
             ->leftJoin('lingkungan as l', 'd.id_lingkungan', '=', 'l.id_lingkungan')
             ->join('detail_setoran as ds', 's.id_setoran', '=', 'ds.id_setoran')
-            ->join('kategori_sampah as k', 'ds.id_kategori', '=', 'k.id_kategori')
-            ->where('k.kelompok', 'Sampah')
             ->whereYear('s.tanggal', $tahun)
             ->whereMonth('s.tanggal', $bulan)
             ->select(
@@ -699,7 +725,7 @@ class LaporanController extends Controller
             ->where('t.tahun', $tahun)
             ->where('t.status', 'Ditransfer')
             ->where('t.nominal', '>', 0)
-            ->select('t.nominal', 't.updated_at', 'l.nama_lingkungan')
+            ->select('t.nominal', 't.updated_at', 't.no_rekening', 'l.nama_lingkungan')
             ->get();
 
         $mutasi = [];
@@ -735,9 +761,10 @@ class LaporanController extends Controller
 
         foreach ($transferBulanIni as $item) {
             $tglTf = $item->updated_at ? date('Y-m-d', strtotime($item->updated_at)) : $tglAkhirBulan;
+            $rekInfo = !empty($item->no_rekening) ? " (Rek: {$item->no_rekening})" : '';
             $mutasi[] = [
                 'tanggal' => $tglTf,
-                'keterangan' => "Transfer Hasil Bank Sampah ke {$item->nama_lingkungan} ({$persenPeriode['bersih']} bersih)",
+                'keterangan' => "Transfer Dana Nasabah ke {$item->nama_lingkungan}{$rekInfo}",
                 'kategori' => 'Transfer Nasabah',
                 'masuk' => 0,
                 'keluar' => (float) $item->nominal,

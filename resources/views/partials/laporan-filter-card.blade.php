@@ -14,6 +14,9 @@
 <div class="filter-card">
     <p class="filter-card-title"><i class="fas fa-filter"></i> Filter Laporan</p>
     <form method="GET" action="{{ url()->current() }}" id="filterForm">
+        @if($includeTabHidden ?? false)
+            <input type="hidden" name="tab" value="laporan">
+        @endif
         <div class="row g-3 align-items-end">
             <div class="col-sm-6 {{ ($showLingkungan ?? false) ? 'col-lg-3' : 'col-lg-4' }}">
                 <label class="form-label-custom" for="filter-tipe">Tipe Periode</label>
