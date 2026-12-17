@@ -139,6 +139,11 @@
 
 @if(($roleLayout ?? 'admin') === 'admin')
     /* Layout ketua & pengurus */
+    body {
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+    }
     .admin-topbar {
         background: #ffffff;
         height: 80px;
@@ -159,9 +164,9 @@
     }
 
     .admin-shell {
+        flex: 1 0 auto;
         display: flex;
         align-items: stretch;
-        min-height: calc(100vh - 115px);
     }
     .admin-sidebar {
         width: var(--sidebar-width);
@@ -176,8 +181,6 @@
     .admin-sidebar .sidebar-nav {
         position: sticky;
         top: 80px;
-        max-height: calc(100vh - 80px);
-        overflow-y: auto;
         padding-top: 20px;
         padding-bottom: 20px;
     }
@@ -223,7 +226,6 @@
     .admin-main {
         flex: 1 1 auto;
         min-width: 0;
-        min-height: calc(100vh - 115px);
         display: flex;
         flex-direction: column;
     }
