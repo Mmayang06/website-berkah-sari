@@ -106,7 +106,10 @@ class TabunganLingkunganController extends Controller
                 $persenOpsLabel = $this->formatPersen($activePersen) . '%';
             }
 
-            $activeRow = $tbRows->sortByDesc('updated_at')->sortByDesc('id_tabungan')->first();
+            $rowDitransfer = $tbRows->firstWhere('status', 'Ditransfer');
+            $rowAktif = $tbRows->first(fn ($r) => $r->status !== 'Ditransfer');
+
+            $sudahDitransfer = $rowDitransfer ? (float) $rowDitransfer->nominal : 0.0;
 
             if ($nominal <= 0) {
                 if ($tbRows->isNotEmpty()) {
@@ -116,26 +119,41 @@ class TabunganLingkunganController extends Controller
                 }
                 $status = null;
                 $sudahDitransfer = 0.0;
-                $activeRow = null;
+                $sisaBelumTransfer = 0.0;
+                $rowDitransfer = null;
+                $rowAktif = null;
             } else {
-                if ($activeRow && in_array($activeRow->status, ['Ditabung', 'Ditransfer', 'Didonasikan'], true)) {
-                    $extraIds = $tbRows->where('id_tabungan', '!=', $activeRow->id_tabungan)->pluck('id_tabungan');
-                    if ($extraIds->isNotEmpty()) {
-                        DB::table('tabungan_lingkungan')->whereIn('id_tabungan', $extraIds)->delete();
-                    }
-                    if ((float) $activeRow->nominal !== $nominal) {
-                        DB::table('tabungan_lingkungan')
-                            ->where('id_tabungan', $activeRow->id_tabungan)
-                            ->update(['nominal' => $nominal, 'updated_at' => now()]);
-                    }
-                    $status = $activeRow->status;
-                } else {
-                    $status = '';
+                if ($rowDitransfer && $sudahDitransfer > $nominal) {
+                    $sudahDitransfer = $nominal;
+                    DB::table('tabungan_lingkungan')
+                        ->where('id_tabungan', $rowDitransfer->id_tabungan)
+                        ->update(['nominal' => $sudahDitransfer, 'updated_at' => now()]);
                 }
-                $sudahDitransfer = $status === 'Ditransfer' ? $nominal : 0.0;
+
+                $sisaBelumTransfer = max(0.0, $nominal - $sudahDitransfer);
+
+                if ($rowAktif && in_array($rowAktif->status, ['Ditabung', 'Didonasikan'], true)) {
+                    if ($sisaBelumTransfer > 0 && (float) $rowAktif->nominal !== $sisaBelumTransfer) {
+                        DB::table('tabungan_lingkungan')
+                            ->where('id_tabungan', $rowAktif->id_tabungan)
+                            ->update(['nominal' => $sisaBelumTransfer, 'updated_at' => now()]);
+                    } elseif ($sisaBelumTransfer <= 0) {
+                        DB::table('tabungan_lingkungan')
+                            ->where('id_tabungan', $rowAktif->id_tabungan)
+                            ->delete();
+                        $rowAktif = null;
+                    }
+                }
+
+                if ($sisaBelumTransfer <= 0 && $rowDitransfer) {
+                    $status = 'Ditransfer';
+                } else {
+                    $status = ($rowAktif && in_array($rowAktif->status, ['Ditabung', 'Didonasikan'], true))
+                        ? $rowAktif->status
+                        : '';
+                }
             }
 
-            $sisaBelumTransfer = $nominal;
             $isLocked = false;
 
             $saldoTabungan = (float) DB::table('tabungan_lingkungan')
@@ -147,7 +165,11 @@ class TabunganLingkunganController extends Controller
                 $status = $saldoTabungan > 0 ? 'Ditabung' : null;
             }
 
-            $tfSource = ($status === 'Ditransfer' && $activeRow) ? $activeRow : $lingk;
+            $nominalAksi = $nominal > 0
+                ? ($sisaBelumTransfer > 0 ? $sisaBelumTransfer : $nominal)
+                : $saldoTabungan;
+
+            $tfSource = ($status === 'Ditransfer' && $rowDitransfer) ? $rowDitransfer : $lingk;
             $rekTransferLines = $this->formatRekeningLines(
                 $tfSource->no_rekening ?? null,
                 $tfSource->bank_rekening ?? null,
@@ -167,7 +189,7 @@ class TabunganLingkunganController extends Controller
                 'liter' => $liter,
                 'nominal_kotor' => $kotor,
                 'nominal' => $nominal,
-                'nominal_aksi' => $nominal > 0 ? $nominal : $saldoTabungan,
+                'nominal_aksi' => $nominalAksi,
                 'persen_ops_label' => $persenOpsLabel,
                 'sudah_ditransfer' => $sudahDitransfer,
                 'sisa_belum_transfer' => $sisaBelumTransfer,
@@ -306,38 +328,98 @@ class TabunganLingkunganController extends Controller
                 return;
             }
 
-            $existingRows = DB::table('tabungan_lingkungan')
+            $rowDitransfer = DB::table('tabungan_lingkungan')
                 ->where('id_lingkungan', $idLingkungan)
                 ->where('bulan', $bulan)
                 ->where('tahun', $tahun)
-                ->orderByDesc('updated_at')
-                ->orderByDesc('id_tabungan')
-                ->get();
+                ->where('status', 'Ditransfer')
+                ->first();
 
-            $primaryRow = $existingRows->first();
-            $extraIds = $existingRows->skip(1)->pluck('id_tabungan');
-            if ($extraIds->isNotEmpty()) {
-                DB::table('tabungan_lingkungan')->whereIn('id_tabungan', $extraIds)->delete();
-            }
+            $rowAktif = DB::table('tabungan_lingkungan')
+                ->where('id_lingkungan', $idLingkungan)
+                ->where('bulan', $bulan)
+                ->where('tahun', $tahun)
+                ->where('status', '!=', 'Ditransfer')
+                ->first();
 
-            if ($primaryRow) {
-                DB::table('tabungan_lingkungan')
-                    ->where('id_tabungan', $primaryRow->id_tabungan)
-                    ->update(array_merge($rekPayload, [
+            $sudahDitransfer = $rowDitransfer ? min($totalNominal, (float) $rowDitransfer->nominal) : 0.0;
+            $sisa = max(0.0, $totalNominal - $sudahDitransfer);
+
+            if ($sisa > 0) {
+                // Only apply the new status to the unpaid remainder ($sisa); keep already-transferred nominal intact
+                if ($isTransfer) {
+                    if ($rowAktif) {
+                        DB::table('tabungan_lingkungan')
+                            ->where('id_tabungan', $rowAktif->id_tabungan)
+                            ->delete();
+                    }
+
+                    if ($rowDitransfer) {
+                        DB::table('tabungan_lingkungan')
+                            ->where('id_tabungan', $rowDitransfer->id_tabungan)
+                            ->update(array_merge($rekPayload, [
+                                'nominal' => $sudahDitransfer + $sisa,
+                                'updated_at' => now(),
+                            ]));
+                    } else {
+                        DB::table('tabungan_lingkungan')->insert(array_merge($rekPayload, [
+                            'id_lingkungan' => $idLingkungan,
+                            'bulan' => $bulan,
+                            'tahun' => $tahun,
+                            'nominal' => $sisa,
+                            'status' => 'Ditransfer',
+                            'created_at' => now(),
+                            'updated_at' => now(),
+                        ]));
+                    }
+                } else {
+                    if ($rowAktif) {
+                        DB::table('tabungan_lingkungan')
+                            ->where('id_tabungan', $rowAktif->id_tabungan)
+                            ->update([
+                                'nominal' => $sisa,
+                                'status' => $request->status,
+                                'updated_at' => now(),
+                            ]);
+                    } else {
+                        DB::table('tabungan_lingkungan')->insert([
+                            'id_lingkungan' => $idLingkungan,
+                            'bulan' => $bulan,
+                            'tahun' => $tahun,
+                            'nominal' => $sisa,
+                            'status' => $request->status,
+                            'created_at' => now(),
+                            'updated_at' => now(),
+                        ]);
+                    }
+                }
+            } else {
+                // Entire month's amount is covered; allow freely changing its status because transfer is unlocked
+                if ($rowAktif) {
+                    DB::table('tabungan_lingkungan')
+                        ->where('id_tabungan', $rowAktif->id_tabungan)
+                        ->delete();
+                }
+
+                if ($rowDitransfer) {
+                    DB::table('tabungan_lingkungan')
+                        ->where('id_tabungan', $rowDitransfer->id_tabungan)
+                        ->update(array_merge($rekPayload, [
+                            'nominal' => $totalNominal,
+                            'status' => $request->status,
+                            'updated_at' => now(),
+                        ]));
+                } else {
+                    DB::table('tabungan_lingkungan')->insert(array_merge($rekPayload, [
+                        'id_lingkungan' => $idLingkungan,
+                        'bulan' => $bulan,
+                        'tahun' => $tahun,
                         'nominal' => $totalNominal,
                         'status' => $request->status,
+                        'created_at' => now(),
                         'updated_at' => now(),
                     ]));
-            } else {
-                DB::table('tabungan_lingkungan')->insert(array_merge($rekPayload, [
-                    'id_lingkungan' => $idLingkungan,
-                    'bulan' => $bulan,
-                    'tahun' => $tahun,
-                    'nominal' => $totalNominal,
-                    'status' => $request->status,
-                    'created_at' => now(),
-                    'updated_at' => now(),
-                ]));
+                }
             }
 
             if ($isTransfer) {
@@ -372,7 +454,7 @@ class TabunganLingkunganController extends Controller
 
     public function buildExportRows(array $data): array
     {
-        $colCount = 9;
+        $colCount = 8;
         $labelPeriode = "{$data['namaBulan']} {$data['tahun']}";
         if (($data['tipeFilter'] ?? '') === 'lingkungan') {
             $labelPeriode .= ' (Lingkungan)';
@@ -391,12 +473,11 @@ class TabunganLingkunganController extends Controller
                 ['v' => 'Berat (kg)', 's' => Xlsx::STYLE_HEADER],
                 ['v' => 'Jelantah (L)', 's' => Xlsx::STYLE_HEADER],
                 ['v' => 'Hasil Bulan Ini (Rp)', 's' => Xlsx::STYLE_HEADER],
-                ['v' => 'Sudah Ditransfer (Rp)', 's' => Xlsx::STYLE_HEADER],
                 ['v' => 'Status Penyaluran', 's' => Xlsx::STYLE_HEADER],
                 ['v' => 'Total Tabungan (Rp)', 's' => Xlsx::STYLE_HEADER],
             ],
         ];
-        $widths = [6, 24, 13, 14, 14, 18, 18, 28, 18];
+        $widths = [6, 24, 13, 14, 14, 18, 28, 18];
 
         foreach ($data['items'] as $i => $row) {
             $statusCell = '-';
@@ -420,7 +501,6 @@ class TabunganLingkunganController extends Controller
                 ['v' => (float) ($row->berat ?? 0), 's' => Xlsx::STYLE_DEC_RIGHT],
                 ['v' => (float) ($row->liter ?? 0), 's' => Xlsx::STYLE_DEC_RIGHT],
                 ['v' => (float) ($row->nominal ?? 0), 's' => Xlsx::STYLE_INT_BOLD_RIGHT],
-                ['v' => (float) ($row->sudah_ditransfer ?? 0), 's' => Xlsx::STYLE_INT_RIGHT],
                 ['v' => $statusCell, 's' => $statusStyle],
                 ['v' => (float) ($row->saldo_tabungan ?? 0), 's' => Xlsx::STYLE_INT_RIGHT],
             ];
@@ -434,7 +514,6 @@ class TabunganLingkunganController extends Controller
                 ['v' => (float) collect($data['items'])->sum('berat'), 's' => Xlsx::STYLE_TOTAL_DEC_RIGHT],
                 ['v' => (float) collect($data['items'])->sum('liter'), 's' => Xlsx::STYLE_TOTAL_DEC_RIGHT],
                 ['v' => (float) ($data['totalHasilBulanIni'] ?? 0), 's' => Xlsx::STYLE_TOTAL_INT_RIGHT],
-                ['v' => (float) ($data['totalTransferBulanIni'] ?? 0), 's' => Xlsx::STYLE_TOTAL_INT_RIGHT],
                 ['v' => '', 's' => Xlsx::STYLE_TOTAL_CENTER],
                 ['v' => (float) ($data['totalTabunganSemua'] ?? 0), 's' => Xlsx::STYLE_TOTAL_INT_RIGHT],
             ];

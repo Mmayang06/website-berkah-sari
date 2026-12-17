@@ -75,7 +75,6 @@
                     <th class="text-end">Berat</th>
                     <th class="text-end">Jelantah</th>
                     <th class="text-end">Hasil Bulan Ini</th>
-                    <th class="text-end">Ditransfer</th>
                     <th style="min-width: 136px;">Status</th>
                     <th class="text-end">Total Tabungan</th>
                 </tr>
@@ -104,9 +103,6 @@
                         <td class="text-end text-nowrap" style="{{ $isContributor ? 'font-weight: 700; color: var(--dark);' : '' }}">
                             {{ $row->nominal > 0 ? 'Rp ' . number_format($row->nominal, 0, ',', '.') : 'Rp 0' }}
                         </td>
-                        <td class="text-end text-nowrap" style="{{ $row->sudah_ditransfer > 0 ? 'font-weight: 600; color: #1d4ed8;' : '' }}">
-                            {{ $row->sudah_ditransfer > 0 ? 'Rp ' . number_format($row->sudah_ditransfer, 0, ',', '.') : '-' }}
-                        </td>
                         <td>
                             @if($row->nominal > 0 || ($row->saldo_tabungan ?? 0) > 0)
                                 <form action="{{ route('ketua.tabungan-lingkungan.update-status') }}" method="POST">
@@ -120,6 +116,9 @@
                                             ? 'text-success fw-bold border-success'
                                             : 'text-secondary border-secondary';
                                         $aksiNominal = $row->nominal_aksi ?? ($row->nominal > 0 ? $row->nominal : ($row->saldo_tabungan ?? 0));
+                                        $selectTitle = ($row->sudah_ditransfer > 0 && $row->sisa_belum_transfer > 0)
+                                            ? 'Untuk tambahan baru Rp ' . number_format($row->sisa_belum_transfer, 0, ',', '.') . ' (sudah ditransfer Rp ' . number_format($row->sudah_ditransfer, 0, ',', '.') . ')'
+                                            : 'Pilih status penyaluran';
                                     @endphp
                                     <select name="status"
                                         data-prev="{{ $row->status }}"
@@ -132,7 +131,7 @@
                                         class="form-select form-select-sm {{ $selectClass }}"
                                         style="border-radius: 6px; font-size: .82rem; width: 132px; cursor: pointer; background-color: #fff;"
                                         onchange="handleStatusChange(this)"
-                                        title="Pilih status penyaluran">
+                                        title="{{ $selectTitle }}">
                                         <option value="" {{ $row->status === '' ? 'selected' : '' }} disabled>-- Pilih Status --</option>
                                         <option value="Ditabung" {{ $row->status === 'Ditabung' ? 'selected' : '' }}>Ditabung</option>
                                         <option value="Ditransfer" {{ $row->status === 'Ditransfer' ? 'selected' : '' }}>Ditransfer</option>
@@ -147,7 +146,7 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="9" class="empty-ph">
+                        <td colspan="8" class="empty-ph">
                             Belum ada data nasabah.
                         </td>
                     </tr>
@@ -160,7 +159,6 @@
                     <td class="text-end text-nowrap">{{ number_format(collect($items)->sum('berat'), 2, ',', '.') }} kg</td>
                     <td class="text-end text-nowrap">{{ number_format(collect($items)->sum('liter'), 2, ',', '.') }} L</td>
                     <td class="text-end text-nowrap">Rp {{ number_format($totalHasilBulanIni, 0, ',', '.') }}</td>
-                    <td class="text-end text-nowrap" style="color: #1d4ed8;">Rp {{ number_format($totalTransferBulanIni, 0, ',', '.') }}</td>
                     <td></td>
                     <td class="text-end text-success text-nowrap">Rp {{ number_format($totalTabunganSemua, 0, ',', '.') }}</td>
                 </tr>
