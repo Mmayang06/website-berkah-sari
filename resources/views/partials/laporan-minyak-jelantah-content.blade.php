@@ -3,7 +3,7 @@
         Laporan Minyak Jelantah
     </h4>
     <p style="color:#6C7E75; font-size:.85rem; margin:0;">
-        Data rekap dana bersih nasabah dari setoran minyak jelantah. Periode: <strong>{{ $labelPeriode }}</strong>
+        Data catatan volume setoran minyak jelantah per nasabah. Periode: <strong>{{ $labelPeriode }}</strong>
     </p>
 </div>
 
@@ -17,9 +17,9 @@
     </div>
     <div class="col-md-6">
         <div class="summary-card">
-            <div class="summary-label">Total Dana Nasabah</div>
-            <div class="summary-value text-success">Rp {{ number_format($totalDanaBersih, 0, ',', '.') }}</div>
-            <div class="summary-unit">Total dana bersih nasabah</div>
+            <div class="summary-label">Jumlah Nasabah</div>
+            <div class="summary-value text-success">{{ number_format($totalDonatur, 0, ',', '.') }}</div>
+            <div class="summary-unit">Nasabah menyetor periode ini</div>
         </div>
     </div>
 </div>
@@ -32,5 +32,6 @@
     'exportRoute' => route($rolePrefix . '.laporan-minyak-jelantah.export', request()->all()),
     'unitHeader' => 'Volume',
     'defaultUnit' => 'L',
+    'volumeOnly' => true,
     'emptyMessage' => 'Belum ada data setoran minyak jelantah untuk periode ini.',
 ])

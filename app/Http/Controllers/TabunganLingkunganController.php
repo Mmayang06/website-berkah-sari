@@ -61,14 +61,14 @@ class TabunganLingkunganController extends Controller
             ->join('donatur as d', 's.id_donatur', '=', 'd.id_donatur')
             ->join('detail_setoran as ds', 's.id_setoran', '=', 'ds.id_setoran')
             ->join('kategori_sampah as k', 'ds.id_kategori', '=', 'k.id_kategori')
+            ->where('k.kelompok', 'Sampah')
             ->whereYear('s.tanggal', $tahun)
             ->whereMonth('s.tanggal', $bulan)
             ->select(
                 'd.id_lingkungan',
                 DB::raw('SUM(ds.harga_total) as total_nominal'),
                 DB::raw($this->sqlPotonganSumExpr('ds.harga_total', 'ds.persen_operasional') . ' as total_potongan'),
-                DB::raw("SUM(CASE WHEN LOWER(k.satuan) <> 'liter' THEN ds.total ELSE 0 END) as total_berat"),
-                DB::raw("SUM(CASE WHEN LOWER(k.satuan) = 'liter' THEN ds.total ELSE 0 END) as total_liter"),
+                DB::raw('SUM(ds.total) as total_berat'),
                 DB::raw('COUNT(DISTINCT d.id_donatur) as total_donatur'),
                 DB::raw('MIN(CASE WHEN ds.harga_total > 0 THEN COALESCE(ds.persen_operasional, 10) END) as min_persen'),
                 DB::raw('MAX(CASE WHEN ds.harga_total > 0 THEN COALESCE(ds.persen_operasional, 10) END) as max_persen')
@@ -93,7 +93,6 @@ class TabunganLingkunganController extends Controller
             $potongan = $pj ? (float) $pj->total_potongan : 0;
             $nominal = max(0.0, $kotor - $potongan);
             $berat = $pj ? (float) $pj->total_berat : 0;
-            $liter = $pj ? (float) $pj->total_liter : 0;
             $donatur = $pj ? (int) $pj->total_donatur : 0;
 
             if ($pj && $pj->min_persen !== null) {
@@ -186,7 +185,6 @@ class TabunganLingkunganController extends Controller
                 'rekening_transfer_lines' => $rekTransferLines,
                 'donatur' => $donatur,
                 'berat' => $berat,
-                'liter' => $liter,
                 'nominal_kotor' => $kotor,
                 'nominal' => $nominal,
                 'nominal_aksi' => $nominalAksi,
@@ -200,8 +198,8 @@ class TabunganLingkunganController extends Controller
         }
 
         usort($items, function ($a, $b) {
-            $aActive = ($a->berat > 0 || $a->liter > 0 || $a->nominal > 0 || $a->saldo_tabungan > 0) ? 1 : 0;
-            $bActive = ($b->berat > 0 || $b->liter > 0 || $b->nominal > 0 || $b->saldo_tabungan > 0) ? 1 : 0;
+            $aActive = ($a->berat > 0 || $a->nominal > 0 || $a->saldo_tabungan > 0) ? 1 : 0;
+            $bActive = ($b->berat > 0 || $b->nominal > 0 || $b->saldo_tabungan > 0) ? 1 : 0;
             if ($aActive !== $bActive) {
                 return $bActive <=> $aActive;
             }
@@ -283,6 +281,7 @@ class TabunganLingkunganController extends Controller
             ->join('donatur as d', 's.id_donatur', '=', 'd.id_donatur')
             ->join('detail_setoran as ds', 's.id_setoran', '=', 'ds.id_setoran')
             ->join('kategori_sampah as k', 'ds.id_kategori', '=', 'k.id_kategori')
+            ->where('k.kelompok', 'Sampah')
             ->where('d.id_lingkungan', $idLingkungan)
             ->whereYear('s.tanggal', $tahun)
             ->whereMonth('s.tanggal', $bulan)
@@ -454,7 +453,7 @@ class TabunganLingkunganController extends Controller
 
     public function buildExportRows(array $data): array
     {
-        $colCount = 8;
+        $colCount = 7;
         $labelPeriode = "{$data['namaBulan']} {$data['tahun']}";
         if (($data['tipeFilter'] ?? '') === 'lingkungan') {
             $labelPeriode .= ' (Lingkungan)';
@@ -471,13 +470,12 @@ class TabunganLingkunganController extends Controller
                 ['v' => 'Nama Nasabah', 's' => Xlsx::STYLE_HEADER],
                 ['v' => 'Tipe', 's' => Xlsx::STYLE_HEADER],
                 ['v' => 'Berat (kg)', 's' => Xlsx::STYLE_HEADER],
-                ['v' => 'Jelantah (L)', 's' => Xlsx::STYLE_HEADER],
                 ['v' => 'Hasil Bulan Ini (Rp)', 's' => Xlsx::STYLE_HEADER],
                 ['v' => 'Status Penyaluran', 's' => Xlsx::STYLE_HEADER],
                 ['v' => 'Total Tabungan (Rp)', 's' => Xlsx::STYLE_HEADER],
             ],
         ];
-        $widths = [6, 24, 13, 14, 14, 18, 28, 18];
+        $widths = [6, 24, 13, 14, 18, 28, 18];
 
         foreach ($data['items'] as $i => $row) {
             $statusCell = '-';
@@ -499,7 +497,6 @@ class TabunganLingkunganController extends Controller
                 ['v' => $row->nama_lingkungan, 's' => Xlsx::STYLE_TEXT_LEFT],
                 ['v' => ($row->tipe ?? 'lingkungan') === 'individu' ? 'Individual' : 'Lingkungan', 's' => Xlsx::STYLE_TEXT_CENTER],
                 ['v' => (float) ($row->berat ?? 0), 's' => Xlsx::STYLE_DEC_RIGHT],
-                ['v' => (float) ($row->liter ?? 0), 's' => Xlsx::STYLE_DEC_RIGHT],
                 ['v' => (float) ($row->nominal ?? 0), 's' => Xlsx::STYLE_INT_BOLD_RIGHT],
                 ['v' => $statusCell, 's' => $statusStyle],
                 ['v' => (float) ($row->saldo_tabungan ?? 0), 's' => Xlsx::STYLE_INT_RIGHT],
@@ -512,7 +509,6 @@ class TabunganLingkunganController extends Controller
             $rows[] = [
                 ['v' => 'TOTAL KESELURUHAN', 's' => Xlsx::STYLE_TOTAL_CENTER, 'colspan' => 3],
                 ['v' => (float) collect($data['items'])->sum('berat'), 's' => Xlsx::STYLE_TOTAL_DEC_RIGHT],
-                ['v' => (float) collect($data['items'])->sum('liter'), 's' => Xlsx::STYLE_TOTAL_DEC_RIGHT],
                 ['v' => (float) ($data['totalHasilBulanIni'] ?? 0), 's' => Xlsx::STYLE_TOTAL_INT_RIGHT],
                 ['v' => '', 's' => Xlsx::STYLE_TOTAL_CENTER],
                 ['v' => (float) ($data['totalTabunganSemua'] ?? 0), 's' => Xlsx::STYLE_TOTAL_INT_RIGHT],

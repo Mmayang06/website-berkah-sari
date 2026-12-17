@@ -11,7 +11,7 @@
             <div class="summary-label">Belum Disetor</div>
             <div class="summary-value text-warning">{{ number_format($totalBelumSetorKg, 2, ',', '.') }}</div>
             <div class="summary-unit">
-                {{ $jumlahBelumSetor }} jenis ({{ $totalItemBelumSetor ?? $jumlahBelumSetor }} timbangan)@if(($totalBelumSetorLiter ?? 0) > 0) &bull; {{ number_format($totalBelumSetorLiter, 2, ',', '.') }} L @endif
+                {{ $jumlahBelumSetor }} jenis ({{ $totalItemBelumSetor ?? $jumlahBelumSetor }} timbangan)
             </div>
         </div>
     </div>

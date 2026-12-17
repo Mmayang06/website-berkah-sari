@@ -18,6 +18,7 @@ class PenyetoranIndukController extends Controller
     {
         return DB::table('detail_setoran as ds')
             ->join('kategori_sampah as k', 'ds.id_kategori', '=', 'k.id_kategori')
+            ->where('k.kelompok', 'Sampah')
             ->whereNull('ds.id_penyetoran')
             ->select(
                 'k.id_kategori',
@@ -314,9 +315,12 @@ class PenyetoranIndukController extends Controller
         $createdId = null;
 
         DB::transaction(function () use ($request, $idPengepul, $tanggalSetor, $bulan, $tahun, $namaPengepul, $persenOps, &$alreadyProcessed, &$createdId) {
-            $items = DB::table('detail_setoran')
-                ->whereIn('id_kategori', $request->id_kategoris)
-                ->whereNull('id_penyetoran')
+            $items = DB::table('detail_setoran as ds')
+                ->join('kategori_sampah as k', 'ds.id_kategori', '=', 'k.id_kategori')
+                ->where('k.kelompok', 'Sampah')
+                ->whereIn('ds.id_kategori', $request->id_kategoris)
+                ->whereNull('ds.id_penyetoran')
+                ->select('ds.*')
                 ->lockForUpdate()
                 ->get();
 

@@ -1,4 +1,6 @@
 @php
+    $isVolumeOnly = (bool) ($volumeOnly ?? false);
+    $emptyColspan = $tipe === 'triwulan' ? ($isVolumeOnly ? 6 : 7) : ($isVolumeOnly ? 5 : 8);
     $bulanGroups = $tipe === 'triwulan'
         ? collect()
         : collect($groupedItems ?? collect($items)->groupBy(fn ($item) => ((int) ($item->id_lingkungan ?? 0)) . '|' . ($item->nama_lingkungan ?? '-'))
@@ -55,8 +57,12 @@
                         <th class="text-end">{{ $namaBulan[0] }}</th>
                         <th class="text-end">{{ $namaBulan[1] }}</th>
                         <th class="text-end">{{ $namaBulan[2] }}</th>
-                        <th class="text-end">Jumlah</th>
-                        <th>Rekening / Keterangan</th>
+                        @if($isVolumeOnly)
+                            <th class="text-end">Total Volume</th>
+                        @else
+                            <th class="text-end">Jumlah</th>
+                            <th>Rekening / Keterangan</th>
+                        @endif
                     </tr>
                 @else
                     <tr>
@@ -65,9 +71,11 @@
                         <th>Tanggal</th>
                         <th>Jenis</th>
                         <th class="text-end">{{ $unitHeader }}</th>
-                        <th class="text-end">Harga (Rp)</th>
-                        <th class="text-end">Total (Rp)</th>
-                        <th>Rekening / Keterangan</th>
+                        @if(!$isVolumeOnly)
+                            <th class="text-end">Harga (Rp)</th>
+                            <th class="text-end">Total (Rp)</th>
+                            <th>Rekening / Keterangan</th>
+                        @endif
                     </tr>
                 @endif
             </thead>
@@ -83,46 +91,73 @@
                                     {{ ($row->tipe_nasabah ?? 'lingkungan') === 'individu' ? 'Individual' : 'Lingkungan' }}
                                 </div>
                             </td>
-                            <td class="text-end text-nowrap">
-                                @if($row->bulan_1 > 0)
-                                    <span class="fw-bold">Rp {{ number_format($row->bulan_1, 0, ',', '.') }}</span>
-                                @else
-                                    <span class="text-muted">-</span>
-                                @endif
-                            </td>
-                            <td class="text-end text-nowrap">
-                                @if($row->bulan_2 > 0)
-                                    <span class="fw-bold">Rp {{ number_format($row->bulan_2, 0, ',', '.') }}</span>
-                                @else
-                                    <span class="text-muted">-</span>
-                                @endif
-                            </td>
-                            <td class="text-end text-nowrap">
-                                @if($row->bulan_3 > 0)
-                                    <span class="fw-bold">Rp {{ number_format($row->bulan_3, 0, ',', '.') }}</span>
-                                @else
-                                    <span class="text-muted">-</span>
-                                @endif
-                            </td>
-                            <td class="text-end fw-bold text-success text-nowrap">
-                                Rp {{ number_format($row->dana_bersih, 0, ',', '.') }}
-                            </td>
-                            <td style="line-height: 1.35;">
-                                @foreach(($row->rekening_lines ?? ['-']) as $lineIdx => $line)
-                                    @if($row->rekening_is_account ?? false)
-                                        <div class="{{ $lineIdx === 0 ? 'fw-bold text-dark' : '' }}"
-                                             style="{{ $lineIdx === 2 ? 'font-size: 0.76rem; color: #6C7E75;' : 'font-size: 0.84rem;' }}">
-                                            {{ $line }}
-                                        </div>
+                            @if($isVolumeOnly)
+                                <td class="text-end text-nowrap">
+                                    @if(($row->vol_1 ?? 0) > 0)
+                                        <span class="fw-bold">{{ number_format($row->vol_1, 2, ',', '.') }} {{ $defaultUnit }}</span>
                                     @else
-                                        <div style="font-size: 0.84rem; color: #6C7E75;">{{ $line }}</div>
+                                        <span class="text-muted">-</span>
                                     @endif
-                                @endforeach
-                            </td>
+                                </td>
+                                <td class="text-end text-nowrap">
+                                    @if(($row->vol_2 ?? 0) > 0)
+                                        <span class="fw-bold">{{ number_format($row->vol_2, 2, ',', '.') }} {{ $defaultUnit }}</span>
+                                    @else
+                                        <span class="text-muted">-</span>
+                                    @endif
+                                </td>
+                                <td class="text-end text-nowrap">
+                                    @if(($row->vol_3 ?? 0) > 0)
+                                        <span class="fw-bold">{{ number_format($row->vol_3, 2, ',', '.') }} {{ $defaultUnit }}</span>
+                                    @else
+                                        <span class="text-muted">-</span>
+                                    @endif
+                                </td>
+                                <td class="text-end fw-bold text-success text-nowrap">
+                                    {{ number_format($row->total_berat ?? 0, 2, ',', '.') }} {{ $defaultUnit }}
+                                </td>
+                            @else
+                                <td class="text-end text-nowrap">
+                                    @if($row->bulan_1 > 0)
+                                        <span class="fw-bold">Rp {{ number_format($row->bulan_1, 0, ',', '.') }}</span>
+                                    @else
+                                        <span class="text-muted">-</span>
+                                    @endif
+                                </td>
+                                <td class="text-end text-nowrap">
+                                    @if($row->bulan_2 > 0)
+                                        <span class="fw-bold">Rp {{ number_format($row->bulan_2, 0, ',', '.') }}</span>
+                                    @else
+                                        <span class="text-muted">-</span>
+                                    @endif
+                                </td>
+                                <td class="text-end text-nowrap">
+                                    @if($row->bulan_3 > 0)
+                                        <span class="fw-bold">Rp {{ number_format($row->bulan_3, 0, ',', '.') }}</span>
+                                    @else
+                                        <span class="text-muted">-</span>
+                                    @endif
+                                </td>
+                                <td class="text-end fw-bold text-success text-nowrap">
+                                    Rp {{ number_format($row->dana_bersih, 0, ',', '.') }}
+                                </td>
+                                <td style="line-height: 1.35;">
+                                    @foreach(($row->rekening_lines ?? ['-']) as $lineIdx => $line)
+                                        @if($row->rekening_is_account ?? false)
+                                            <div class="{{ $lineIdx === 0 ? 'fw-bold text-dark' : '' }}"
+                                                 style="{{ $lineIdx === 2 ? 'font-size: 0.76rem; color: #6C7E75;' : 'font-size: 0.84rem;' }}">
+                                                {{ $line }}
+                                            </div>
+                                        @else
+                                            <div style="font-size: 0.84rem; color: #6C7E75;">{{ $line }}</div>
+                                        @endif
+                                    @endforeach
+                                </td>
+                            @endif
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="7" class="empty-ph">
+                            <td colspan="{{ $emptyColspan }}" class="empty-ph">
                                 <i class="fas fa-inbox d-block mb-2" style="font-size:1.8rem;opacity:.2;color:var(--primary)"></i>
                                 {{ $emptyMessage }}
                             </td>
@@ -151,26 +186,28 @@
                                 <td>{{ \Carbon\Carbon::parse($row->tanggal)->format('d/m/Y') }}</td>
                                 <td>{{ $row->jenis_sampah }}</td>
                                 <td class="text-end text-nowrap">{{ number_format($row->berat, 2, ',', '.') }} {{ $row->satuan ?? $defaultUnit }}</td>
-                                @if($row->id_penyetoran && $row->total_nilai > 0)
-                                    <td class="text-end text-nowrap">Rp {{ number_format($row->harga_nett ?? 0, 0, ',', '.') }}</td>
-                                    <td class="text-end fw-bold text-success text-nowrap">Rp {{ number_format($row->dana_bersih, 0, ',', '.') }}</td>
-                                @else
-                                    <td class="text-end text-muted">-</td>
-                                    <td class="text-end text-muted">-</td>
-                                @endif
-                                @if($rIdx === 0)
-                                    <td rowspan="{{ $span }}" class="align-top" style="line-height: 1.35;">
-                                        @foreach(($group->rekening_lines ?? ['-']) as $lineIdx => $line)
-                                            @if($group->rekening_is_account ?? false)
-                                                <div class="{{ $lineIdx === 0 ? 'fw-bold text-dark' : '' }}"
-                                                     style="{{ $lineIdx === 2 ? 'font-size: 0.76rem; color: #6C7E75;' : 'font-size: 0.84rem;' }}">
-                                                    {{ $line }}
-                                                </div>
-                                            @else
-                                                <div style="font-size: 0.84rem; color: #6C7E75;">{{ $line }}</div>
-                                            @endif
-                                        @endforeach
-                                    </td>
+                                @if(!$isVolumeOnly)
+                                    @if($row->id_penyetoran && $row->total_nilai > 0)
+                                        <td class="text-end text-nowrap">Rp {{ number_format($row->harga_nett ?? 0, 0, ',', '.') }}</td>
+                                        <td class="text-end fw-bold text-success text-nowrap">Rp {{ number_format($row->dana_bersih, 0, ',', '.') }}</td>
+                                    @else
+                                        <td class="text-end text-muted">-</td>
+                                        <td class="text-end text-muted">-</td>
+                                    @endif
+                                    @if($rIdx === 0)
+                                        <td rowspan="{{ $span }}" class="align-top" style="line-height: 1.35;">
+                                            @foreach(($group->rekening_lines ?? ['-']) as $lineIdx => $line)
+                                                @if($group->rekening_is_account ?? false)
+                                                    <div class="{{ $lineIdx === 0 ? 'fw-bold text-dark' : '' }}"
+                                                         style="{{ $lineIdx === 2 ? 'font-size: 0.76rem; color: #6C7E75;' : 'font-size: 0.84rem;' }}">
+                                                        {{ $line }}
+                                                    </div>
+                                                @else
+                                                    <div style="font-size: 0.84rem; color: #6C7E75;">{{ $line }}</div>
+                                                @endif
+                                            @endforeach
+                                        </td>
+                                    @endif
                                 @endif
                             </tr>
                         @endforeach
@@ -178,21 +215,23 @@
                             <tr style="background: #F4F8F5; font-weight: 700;">
                                 <td colspan="2" style="color: var(--dark); font-size: 0.82rem;">Subtotal ({{ $detailCount }} setoran)</td>
                                 <td class="text-end text-nowrap" style="font-size: 0.84rem;">{{ number_format($group->total_berat, 2, ',', '.') }} {{ $defaultUnit }}</td>
-                                <td></td>
-                                <td class="text-end text-success text-nowrap" style="font-size: 0.86rem;">
-                                    @if($group->dana_bersih > 0)
-                                        Rp {{ number_format($group->dana_bersih, 0, ',', '.') }}
-                                    @else
-                                        <span class="text-muted fw-normal">-</span>
-                                    @endif
-                                </td>
+                                @if(!$isVolumeOnly)
+                                    <td></td>
+                                    <td class="text-end text-success text-nowrap" style="font-size: 0.86rem;">
+                                        @if($group->dana_bersih > 0)
+                                            Rp {{ number_format($group->dana_bersih, 0, ',', '.') }}
+                                        @else
+                                            <span class="text-muted fw-normal">-</span>
+                                        @endif
+                                    </td>
+                                @endif
                             </tr>
                         @endif
                     </tbody>
                 @empty
                     <tbody>
                         <tr>
-                            <td colspan="8" class="empty-ph">
+                            <td colspan="{{ $emptyColspan }}" class="empty-ph">
                                 <i class="fas fa-inbox d-block mb-2" style="font-size:1.8rem;opacity:.2;color:var(--primary)"></i>
                                 {{ $emptyMessage }}
                             </td>
@@ -201,7 +240,7 @@
                 @endforelse
                 <tbody id="laporanGroupEmptySearch" style="display: none;">
                     <tr>
-                        <td colspan="8" class="text-center py-4 text-muted">Data tidak ditemukan.</td>
+                        <td colspan="{{ $emptyColspan }}" class="text-center py-4 text-muted">Data tidak ditemukan.</td>
                     </tr>
                 </tbody>
             @endif
@@ -211,19 +250,28 @@
                 @if($tipe === 'triwulan')
                     <tr>
                         <td colspan="2" class="text-center">TOTAL KESELURUHAN</td>
-                        <td class="text-end text-nowrap">Rp {{ number_format($items->sum('bulan_1'), 0, ',', '.') }}</td>
-                        <td class="text-end text-nowrap">Rp {{ number_format($items->sum('bulan_2'), 0, ',', '.') }}</td>
-                        <td class="text-end text-nowrap">Rp {{ number_format($items->sum('bulan_3'), 0, ',', '.') }}</td>
-                        <td class="text-end text-success text-nowrap">Rp {{ number_format($totalDanaBersih, 0, ',', '.') }}</td>
-                        <td></td>
+                        @if($isVolumeOnly)
+                            <td class="text-end text-nowrap">{{ number_format($items->sum('vol_1'), 2, ',', '.') }} {{ $defaultUnit }}</td>
+                            <td class="text-end text-nowrap">{{ number_format($items->sum('vol_2'), 2, ',', '.') }} {{ $defaultUnit }}</td>
+                            <td class="text-end text-nowrap">{{ number_format($items->sum('vol_3'), 2, ',', '.') }} {{ $defaultUnit }}</td>
+                            <td class="text-end text-success text-nowrap">{{ number_format($totalBerat, 2, ',', '.') }} {{ $defaultUnit }}</td>
+                        @else
+                            <td class="text-end text-nowrap">Rp {{ number_format($items->sum('bulan_1'), 0, ',', '.') }}</td>
+                            <td class="text-end text-nowrap">Rp {{ number_format($items->sum('bulan_2'), 0, ',', '.') }}</td>
+                            <td class="text-end text-nowrap">Rp {{ number_format($items->sum('bulan_3'), 0, ',', '.') }}</td>
+                            <td class="text-end text-success text-nowrap">Rp {{ number_format($totalDanaBersih, 0, ',', '.') }}</td>
+                            <td></td>
+                        @endif
                     </tr>
                 @else
                     <tr>
                         <td colspan="4" class="text-center">TOTAL KESELURUHAN</td>
                         <td class="text-end text-nowrap">{{ number_format($totalBerat, 2, ',', '.') }} {{ $defaultUnit }}</td>
-                        <td></td>
-                        <td class="text-end text-success text-nowrap">Rp {{ number_format($totalDanaBersih, 0, ',', '.') }}</td>
-                        <td></td>
+                        @if(!$isVolumeOnly)
+                            <td></td>
+                            <td class="text-end text-success text-nowrap">Rp {{ number_format($totalDanaBersih, 0, ',', '.') }}</td>
+                            <td></td>
+                        @endif
                     </tr>
                 @endif
             </tfoot>

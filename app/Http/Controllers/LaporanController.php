@@ -529,10 +529,10 @@ class LaporanController extends Controller
         );
     }
 
-    private function buildSetoranExportRows(string $title, string $unitHeader, array $params, array $data): array
+    private function buildSetoranExportRows(string $title, string $unitHeader, array $params, array $data, bool $volumeOnly = false): array
     {
         $isTriwulan = $params['tipe'] === 'triwulan';
-        $colCount = $isTriwulan ? 7 : 8;
+        $colCount = $isTriwulan ? ($volumeOnly ? 6 : 7) : ($volumeOnly ? 5 : 8);
         $rows = [
             [['v' => $title, 's' => Xlsx::STYLE_TITLE, 'colspan' => $colCount]],
             [['v' => 'Periode: ' . $params['labelPeriode'], 's' => Xlsx::STYLE_SUBTITLE, 'colspan' => $colCount]],
@@ -540,6 +540,43 @@ class LaporanController extends Controller
         ];
 
         if ($isTriwulan) {
+            if ($volumeOnly) {
+                $rows[] = [
+                    ['v' => 'No', 's' => Xlsx::STYLE_HEADER],
+                    ['v' => 'Nama Nasabah', 's' => Xlsx::STYLE_HEADER],
+                    ['v' => $params['namaBulan'][0] . ' (L)', 's' => Xlsx::STYLE_HEADER],
+                    ['v' => $params['namaBulan'][1] . ' (L)', 's' => Xlsx::STYLE_HEADER],
+                    ['v' => $params['namaBulan'][2] . ' (L)', 's' => Xlsx::STYLE_HEADER],
+                    ['v' => 'Total Volume (L)', 's' => Xlsx::STYLE_HEADER],
+                ];
+                $widths = [6, 26, 16, 16, 16, 18];
+
+                foreach ($data['items'] as $i => $row) {
+                    $rows[] = [
+                        ['v' => $i + 1, 's' => Xlsx::STYLE_TEXT_CENTER],
+                        ['v' => $row->nama_lingkungan, 's' => Xlsx::STYLE_TEXT_LEFT],
+                        ['v' => (float) ($row->vol_1 ?? 0), 's' => Xlsx::STYLE_DEC_RIGHT],
+                        ['v' => (float) ($row->vol_2 ?? 0), 's' => Xlsx::STYLE_DEC_RIGHT],
+                        ['v' => (float) ($row->vol_3 ?? 0), 's' => Xlsx::STYLE_DEC_RIGHT],
+                        ['v' => (float) ($row->total_berat ?? 0), 's' => Xlsx::STYLE_TOTAL_DEC_RIGHT],
+                    ];
+                }
+
+                if (count($data['items']) === 0) {
+                    $rows[] = [['v' => 'Tidak ada data untuk periode ini', 's' => Xlsx::STYLE_TEXT_CENTER, 'colspan' => $colCount]];
+                } else {
+                    $rows[] = [
+                        ['v' => 'TOTAL', 's' => Xlsx::STYLE_TOTAL_CENTER, 'colspan' => 2],
+                        ['v' => (float) $data['items']->sum('vol_1'), 's' => Xlsx::STYLE_TOTAL_DEC_RIGHT],
+                        ['v' => (float) $data['items']->sum('vol_2'), 's' => Xlsx::STYLE_TOTAL_DEC_RIGHT],
+                        ['v' => (float) $data['items']->sum('vol_3'), 's' => Xlsx::STYLE_TOTAL_DEC_RIGHT],
+                        ['v' => (float) $data['totalBerat'], 's' => Xlsx::STYLE_TOTAL_DEC_RIGHT],
+                    ];
+                }
+
+                return [$rows, $widths];
+            }
+
             $rows[] = [
                 ['v' => 'No', 's' => Xlsx::STYLE_HEADER],
                 ['v' => 'Nama Nasabah', 's' => Xlsx::STYLE_HEADER],
@@ -579,18 +616,29 @@ class LaporanController extends Controller
             return [$rows, $widths];
         }
 
-        $rows[] = [
-            ['v' => 'No', 's' => Xlsx::STYLE_HEADER],
-            ['v' => 'Nama Nasabah', 's' => Xlsx::STYLE_HEADER],
-            ['v' => 'Tanggal', 's' => Xlsx::STYLE_HEADER],
-            ['v' => 'Jenis', 's' => Xlsx::STYLE_HEADER],
-            ['v' => $unitHeader, 's' => Xlsx::STYLE_HEADER],
-            ['v' => 'Harga (Rp)', 's' => Xlsx::STYLE_HEADER],
-            ['v' => 'Total (Rp)', 's' => Xlsx::STYLE_HEADER],
-            ['v' => 'Rekening / Keterangan', 's' => Xlsx::STYLE_HEADER],
-        ];
+        if ($volumeOnly) {
+            $rows[] = [
+                ['v' => 'No', 's' => Xlsx::STYLE_HEADER],
+                ['v' => 'Nama Nasabah', 's' => Xlsx::STYLE_HEADER],
+                ['v' => 'Tanggal', 's' => Xlsx::STYLE_HEADER],
+                ['v' => 'Jenis', 's' => Xlsx::STYLE_HEADER],
+                ['v' => $unitHeader, 's' => Xlsx::STYLE_HEADER],
+            ];
+            $widths = [6, 24, 14, 18, 16];
+        } else {
+            $rows[] = [
+                ['v' => 'No', 's' => Xlsx::STYLE_HEADER],
+                ['v' => 'Nama Nasabah', 's' => Xlsx::STYLE_HEADER],
+                ['v' => 'Tanggal', 's' => Xlsx::STYLE_HEADER],
+                ['v' => 'Jenis', 's' => Xlsx::STYLE_HEADER],
+                ['v' => $unitHeader, 's' => Xlsx::STYLE_HEADER],
+                ['v' => 'Harga (Rp)', 's' => Xlsx::STYLE_HEADER],
+                ['v' => 'Total (Rp)', 's' => Xlsx::STYLE_HEADER],
+                ['v' => 'Rekening / Keterangan', 's' => Xlsx::STYLE_HEADER],
+            ];
+            $widths = [6, 24, 14, 18, 16, 16, 18, 28];
+        }
 
-        $widths = [6, 24, 14, 18, 16, 16, 18, 28];
         $grouped = $data['groupedItems'] ?? $this->groupSetoranByNasabah($data['items']);
 
         foreach ($grouped as $gIdx => $group) {
@@ -607,26 +655,36 @@ class LaporanController extends Controller
                 $excelRow[] = ['v' => Carbon::parse($row->tanggal)->format('d/m/Y'), 's' => Xlsx::STYLE_TEXT_CENTER];
                 $excelRow[] = ['v' => $row->jenis_sampah, 's' => Xlsx::STYLE_TEXT_LEFT];
                 $excelRow[] = ['v' => (float) $row->berat, 's' => Xlsx::STYLE_DEC_RIGHT];
-                $excelRow[] = ['v' => (float) ($row->harga_nett ?? 0), 's' => Xlsx::STYLE_INT_RIGHT];
-                $excelRow[] = ['v' => (float) $row->dana_bersih, 's' => Xlsx::STYLE_INT_BOLD_RIGHT];
-                if ($rIdx === 0) {
-                    $excelRow[] = ['v' => $group->rekening_text ?? '-', 's' => Xlsx::STYLE_TEXT_WRAP_LEFT, 'rowspan' => $span];
+                if (!$volumeOnly) {
+                    $excelRow[] = ['v' => (float) ($row->harga_nett ?? 0), 's' => Xlsx::STYLE_INT_RIGHT];
+                    $excelRow[] = ['v' => (float) $row->dana_bersih, 's' => Xlsx::STYLE_INT_BOLD_RIGHT];
+                    if ($rIdx === 0) {
+                        $excelRow[] = ['v' => $group->rekening_text ?? '-', 's' => Xlsx::STYLE_TEXT_WRAP_LEFT, 'rowspan' => $span];
+                    }
                 }
                 $rows[] = $excelRow;
             }
 
             if ($hasSubtotal) {
-                $rows[] = [
+                $subRow = [
                     ['v' => 'Subtotal (' . $detailCount . ' setoran)', 's' => Xlsx::STYLE_INFO_LABEL, 'colspan' => 2],
                     ['v' => (float) $group->total_berat, 's' => Xlsx::STYLE_TOTAL_DEC_RIGHT],
-                    ['v' => '', 's' => Xlsx::STYLE_INFO_LABEL],
-                    ['v' => (float) $group->dana_bersih, 's' => Xlsx::STYLE_TOTAL_INT_RIGHT],
                 ];
+                if (!$volumeOnly) {
+                    $subRow[] = ['v' => '', 's' => Xlsx::STYLE_INFO_LABEL];
+                    $subRow[] = ['v' => (float) $group->dana_bersih, 's' => Xlsx::STYLE_TOTAL_INT_RIGHT];
+                }
+                $rows[] = $subRow;
             }
         }
 
         if (count($grouped) === 0) {
             $rows[] = [['v' => 'Tidak ada data untuk periode ini', 's' => Xlsx::STYLE_TEXT_CENTER, 'colspan' => $colCount]];
+        } elseif ($volumeOnly) {
+            $rows[] = [
+                ['v' => 'TOTAL', 's' => Xlsx::STYLE_TOTAL_CENTER, 'colspan' => 4],
+                ['v' => (float) $data['totalBerat'], 's' => Xlsx::STYLE_TOTAL_DEC_RIGHT],
+            ];
         } else {
             $rows[] = [
                 ['v' => 'TOTAL', 's' => Xlsx::STYLE_TOTAL_CENTER, 'colspan' => 4],
@@ -653,7 +711,7 @@ class LaporanController extends Controller
     {
         $params = $this->getFilterParams($request);
         $data = $this->getLaporanSetoranData('Minyak Jelantah', $params);
-        [$rows, $widths] = $this->buildSetoranExportRows('REKAP MINYAK JELANTAH SILIH ASIH', 'Volume (Liter)', $params, $data);
+        [$rows, $widths] = $this->buildSetoranExportRows('REKAP MINYAK JELANTAH SILIH ASIH', 'Volume (Liter)', $params, $data, true);
 
         return $this->downloadXlsx('Laporan_Minyak_Jelantah', $params['labelPeriode'], $rows, $widths, 'Minyak Jelantah');
     }

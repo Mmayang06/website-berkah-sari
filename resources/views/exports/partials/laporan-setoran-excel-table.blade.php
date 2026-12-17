@@ -1,5 +1,6 @@
 @php
-    $colCount = $tipe === 'triwulan' ? 7 : 8;
+    $isVolumeOnly = (bool) ($volumeOnly ?? false);
+    $colCount = $tipe === 'triwulan' ? ($isVolumeOnly ? 6 : 7) : ($isVolumeOnly ? 5 : 8);
     $bulanGroups = $tipe === 'triwulan'
         ? collect()
         : collect($groupedItems ?? collect($items)->groupBy(fn ($item) => ((int) ($item->id_lingkungan ?? 0)) . '|' . ($item->nama_lingkungan ?? '-'))
@@ -48,11 +49,18 @@
                 <tr>
                     <th style="width: 40px;">No</th>
                     <th>Nama Nasabah</th>
-                    <th>{{ $namaBulan[0] }} (Rp)</th>
-                    <th>{{ $namaBulan[1] }} (Rp)</th>
-                    <th>{{ $namaBulan[2] }} (Rp)</th>
-                    <th>Jumlah (Rp)</th>
-                    <th>Rekening / Keterangan</th>
+                    @if($isVolumeOnly)
+                        <th>{{ $namaBulan[0] }} (L)</th>
+                        <th>{{ $namaBulan[1] }} (L)</th>
+                        <th>{{ $namaBulan[2] }} (L)</th>
+                        <th>Total Volume (L)</th>
+                    @else
+                        <th>{{ $namaBulan[0] }} (Rp)</th>
+                        <th>{{ $namaBulan[1] }} (Rp)</th>
+                        <th>{{ $namaBulan[2] }} (Rp)</th>
+                        <th>Jumlah (Rp)</th>
+                        <th>Rekening / Keterangan</th>
+                    @endif
                 </tr>
             @else
                 <tr>
@@ -61,9 +69,11 @@
                     <th>Tanggal</th>
                     <th>Jenis</th>
                     <th>{{ $unitHeader }}</th>
-                    <th>Harga (Rp)</th>
-                    <th>Total (Rp)</th>
-                    <th>Rekening / Keterangan</th>
+                    @if(!$isVolumeOnly)
+                        <th>Harga (Rp)</th>
+                        <th>Total (Rp)</th>
+                        <th>Rekening / Keterangan</th>
+                    @endif
                 </tr>
             @endif
         </thead>
@@ -73,11 +83,18 @@
                     <tr>
                         <td class="text-center">{{ $i + 1 }}</td>
                         <td>{{ $row->nama_lingkungan }}</td>
-                        <td class="text-right">{{ number_format($row->bulan_1, 0, ',', '.') }}</td>
-                        <td class="text-right">{{ number_format($row->bulan_2, 0, ',', '.') }}</td>
-                        <td class="text-right">{{ number_format($row->bulan_3, 0, ',', '.') }}</td>
-                        <td class="text-right" style="font-weight: bold;">{{ number_format($row->dana_bersih, 0, ',', '.') }}</td>
-                        <td>{!! nl2br(e($row->rekening_text ?? '-')) !!}</td>
+                        @if($isVolumeOnly)
+                            <td class="text-right">{{ number_format($row->vol_1 ?? 0, 2, ',', '.') }}</td>
+                            <td class="text-right">{{ number_format($row->vol_2 ?? 0, 2, ',', '.') }}</td>
+                            <td class="text-right">{{ number_format($row->vol_3 ?? 0, 2, ',', '.') }}</td>
+                            <td class="text-right" style="font-weight: bold;">{{ number_format($row->total_berat ?? 0, 2, ',', '.') }}</td>
+                        @else
+                            <td class="text-right">{{ number_format($row->bulan_1, 0, ',', '.') }}</td>
+                            <td class="text-right">{{ number_format($row->bulan_2, 0, ',', '.') }}</td>
+                            <td class="text-right">{{ number_format($row->bulan_3, 0, ',', '.') }}</td>
+                            <td class="text-right" style="font-weight: bold;">{{ number_format($row->dana_bersih, 0, ',', '.') }}</td>
+                            <td>{!! nl2br(e($row->rekening_text ?? '-')) !!}</td>
+                        @endif
                     </tr>
                 @empty
                     <tr>
@@ -100,10 +117,12 @@
                             <td class="text-center">{{ \Carbon\Carbon::parse($row->tanggal)->format('d/m/Y') }}</td>
                             <td>{{ $row->jenis_sampah }}</td>
                             <td class="text-right">{{ number_format($row->berat, 2, ',', '.') }}</td>
-                            <td class="text-right">{{ number_format($row->harga_nett ?? 0, 0, ',', '.') }}</td>
-                            <td class="text-right">{{ number_format($row->dana_bersih, 0, ',', '.') }}</td>
-                            @if($rIdx === 0)
-                                <td rowspan="{{ $span }}" style="vertical-align: top;">{!! nl2br(e($group->rekening_text ?? '-')) !!}</td>
+                            @if(!$isVolumeOnly)
+                                <td class="text-right">{{ number_format($row->harga_nett ?? 0, 0, ',', '.') }}</td>
+                                <td class="text-right">{{ number_format($row->dana_bersih, 0, ',', '.') }}</td>
+                                @if($rIdx === 0)
+                                    <td rowspan="{{ $span }}" style="vertical-align: top;">{!! nl2br(e($group->rekening_text ?? '-')) !!}</td>
+                                @endif
                             @endif
                         </tr>
                     @endforeach
@@ -111,8 +130,10 @@
                         <tr class="bg-subtotal">
                             <td colspan="2">Subtotal ({{ $detailCount }} setoran)</td>
                             <td class="text-right">{{ number_format($group->total_berat, 2, ',', '.') }}</td>
-                            <td></td>
-                            <td class="text-right">{{ number_format($group->dana_bersih, 0, ',', '.') }}</td>
+                            @if(!$isVolumeOnly)
+                                <td></td>
+                                <td class="text-right">{{ number_format($group->dana_bersih, 0, ',', '.') }}</td>
+                            @endif
                         </tr>
                     @endif
                 @empty
@@ -127,19 +148,28 @@
             @if($tipe === 'triwulan')
                 <tr class="bg-total">
                     <td colspan="2" class="text-center">TOTAL</td>
-                    <td class="text-right">{{ number_format($items->sum('bulan_1'), 0, ',', '.') }}</td>
-                    <td class="text-right">{{ number_format($items->sum('bulan_2'), 0, ',', '.') }}</td>
-                    <td class="text-right">{{ number_format($items->sum('bulan_3'), 0, ',', '.') }}</td>
-                    <td class="text-right">{{ number_format($totalDanaBersih, 0, ',', '.') }}</td>
-                    <td></td>
+                    @if($isVolumeOnly)
+                        <td class="text-right">{{ number_format($items->sum('vol_1'), 2, ',', '.') }}</td>
+                        <td class="text-right">{{ number_format($items->sum('vol_2'), 2, ',', '.') }}</td>
+                        <td class="text-right">{{ number_format($items->sum('vol_3'), 2, ',', '.') }}</td>
+                        <td class="text-right">{{ number_format($totalBerat, 2, ',', '.') }}</td>
+                    @else
+                        <td class="text-right">{{ number_format($items->sum('bulan_1'), 0, ',', '.') }}</td>
+                        <td class="text-right">{{ number_format($items->sum('bulan_2'), 0, ',', '.') }}</td>
+                        <td class="text-right">{{ number_format($items->sum('bulan_3'), 0, ',', '.') }}</td>
+                        <td class="text-right">{{ number_format($totalDanaBersih, 0, ',', '.') }}</td>
+                        <td></td>
+                    @endif
                 </tr>
             @else
                 <tr class="bg-total">
                     <td colspan="4" class="text-center">TOTAL</td>
                     <td class="text-right">{{ number_format($totalBerat, 2, ',', '.') }}</td>
-                    <td></td>
-                    <td class="text-right">{{ number_format($totalDanaBersih, 0, ',', '.') }}</td>
-                    <td></td>
+                    @if(!$isVolumeOnly)
+                        <td></td>
+                        <td class="text-right">{{ number_format($totalDanaBersih, 0, ',', '.') }}</td>
+                        <td></td>
+                    @endif
                 </tr>
             @endif
         </tfoot>
