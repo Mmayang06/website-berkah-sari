@@ -33,6 +33,22 @@
     </form>
 </div>
 
+<style>
+    .table-penyaluran th,
+    .table-penyaluran td {
+        padding: 10px 8px;
+        font-size: 0.83rem;
+    }
+    .table-penyaluran th:first-child,
+    .table-penyaluran td:first-child {
+        padding-left: 12px;
+    }
+    .table-penyaluran th:last-child,
+    .table-penyaluran td:last-child {
+        padding-right: 12px;
+    }
+</style>
+
 <div class="table-card-custom">
     <div class="table-header-control">
         <h6 class="tbl-title"><i class="fas fa-wallet"></i> Penyaluran &amp; Tabungan ({{ $namaBulan }} {{ $tahun }})</h6>
@@ -50,17 +66,17 @@
     </div>
 
     <div class="table-responsive">
-        <table class="table-custom" id="tblTabungan">
+        <table class="table-custom table-penyaluran" id="tblTabungan">
             <thead>
                 <tr>
-                    <th style="width: 40px;">No</th>
+                    <th style="width: 36px;">No</th>
                     <th>Nama Nasabah</th>
                     <th>Tipe</th>
-                    <th class="text-end">Berat (kg)</th>
-                    <th class="text-end">Jelantah (L)</th>
+                    <th class="text-end">Berat</th>
+                    <th class="text-end">Jelantah</th>
                     <th class="text-end">Hasil Bulan Ini</th>
-                    <th class="text-end">Sudah Ditransfer</th>
-                    <th style="min-width: 155px;">Status Penyaluran</th>
+                    <th class="text-end">Ditransfer</th>
+                    <th style="min-width: 136px;">Status</th>
                     <th class="text-end">Total Tabungan</th>
                 </tr>
             </thead>
@@ -68,7 +84,6 @@
                 @forelse($items as $i => $row)
                     @php
                         $isContributor = $row->berat > 0 || ($row->liter ?? 0) > 0 || $row->nominal > 0 || $row->saldo_tabungan > 0;
-                        $rekTooltip = !empty($row->rekening_transfer_lines) ? 'Rek: ' . implode(' - ', $row->rekening_transfer_lines) : 'Seluruh hasil periode ini sudah ditransfer';
                     @endphp
                     <tr style="{{ $isContributor ? 'background-color: #eef8ef;' : 'color: #8f9e96;' }}">
                         <td style="{{ $isContributor ? 'box-shadow: inset 4px 0 0 #348E38; font-weight: 700; color: var(--dark);' : '' }}">{{ $i + 1 }}</td>
@@ -93,45 +108,37 @@
                             {{ $row->sudah_ditransfer > 0 ? 'Rp ' . number_format($row->sudah_ditransfer, 0, ',', '.') : '-' }}
                         </td>
                         <td>
-                            @if($row->nominal > 0)
-                                @if($row->is_locked)
-                                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle" style="background-color: #e8f1ff; color: #1d4ed8; border-color: #bfdbfe !important; font-size: 0.78rem; font-weight: 600; padding: 5px 10px;" title="{{ $rekTooltip }}">
-                                        <i class="fas fa-lock me-1"></i>Sudah Ditransfer
-                                    </span>
-                                @else
-                                    <form action="{{ route('ketua.tabungan-lingkungan.update-status') }}" method="POST">
-                                        @csrf
-                                        <input type="hidden" name="id_lingkungan" value="{{ $row->id_lingkungan }}">
-                                        <input type="hidden" name="bulan" value="{{ $bulan }}">
-                                        <input type="hidden" name="tahun" value="{{ $tahun }}">
-                                        <input type="hidden" name="p_tipe" value="{{ $tipeFilter ?? '' }}">
-                                        @php
-                                            $selectClass = match($row->status) {
-                                                'Ditabung' => 'text-success fw-bold border-success',
-                                                'Didonasikan' => 'text-info fw-bold border-info',
-                                                'Ditransfer' => 'text-primary fw-bold border-primary',
-                                                default => 'text-secondary border-secondary',
-                                            };
-                                        @endphp
-                                        <select name="status"
-                                            data-prev="{{ $row->status }}"
-                                            data-lingkungan="{{ $row->id_lingkungan }}"
-                                            data-nama="{{ $row->nama_lingkungan }}"
-                                            data-nominal="Rp {{ number_format($row->sisa_belum_transfer, 0, ',', '.') }}"
-                                            data-norek="{{ $row->no_rekening ?? '' }}"
-                                            data-bank="{{ $row->bank_rekening ?? '' }}"
-                                            data-atasnama="{{ $row->atas_nama_rekening ?? '' }}"
-                                            class="form-select form-select-sm {{ $selectClass }}"
-                                            style="border-radius: 6px; font-size: .85rem; width: 150px; cursor: pointer; background-color: #fff;"
-                                            onchange="handleStatusChange(this)"
-                                            title="Pilih status penyaluran">
-                                            <option value="" {{ $row->status === '' ? 'selected' : '' }} disabled>-- Pilih Status --</option>
-                                            <option value="Ditabung" {{ $row->status === 'Ditabung' ? 'selected' : '' }}>Ditabung</option>
-                                            <option value="Ditransfer" {{ $row->status === 'Ditransfer' ? 'selected' : '' }}>Ditransfer</option>
-                                            <option value="Didonasikan" {{ $row->status === 'Didonasikan' ? 'selected' : '' }}>Didonasikan</option>
-                                        </select>
-                                    </form>
-                                @endif
+                            @if($row->nominal > 0 || ($row->saldo_tabungan ?? 0) > 0)
+                                <form action="{{ route('ketua.tabungan-lingkungan.update-status') }}" method="POST">
+                                    @csrf
+                                    <input type="hidden" name="id_lingkungan" value="{{ $row->id_lingkungan }}">
+                                    <input type="hidden" name="bulan" value="{{ $bulan }}">
+                                    <input type="hidden" name="tahun" value="{{ $tahun }}">
+                                    <input type="hidden" name="p_tipe" value="{{ $tipeFilter ?? '' }}">
+                                    @php
+                                        $selectClass = in_array($row->status, ['Ditabung', 'Ditransfer', 'Didonasikan'], true)
+                                            ? 'text-success fw-bold border-success'
+                                            : 'text-secondary border-secondary';
+                                        $aksiNominal = $row->nominal_aksi ?? ($row->nominal > 0 ? $row->nominal : ($row->saldo_tabungan ?? 0));
+                                    @endphp
+                                    <select name="status"
+                                        data-prev="{{ $row->status }}"
+                                        data-lingkungan="{{ $row->id_lingkungan }}"
+                                        data-nama="{{ $row->nama_lingkungan }}"
+                                        data-nominal="Rp {{ number_format($aksiNominal, 0, ',', '.') }}"
+                                        data-norek="{{ $row->no_rekening ?? '' }}"
+                                        data-bank="{{ $row->bank_rekening ?? '' }}"
+                                        data-atasnama="{{ $row->atas_nama_rekening ?? '' }}"
+                                        class="form-select form-select-sm {{ $selectClass }}"
+                                        style="border-radius: 6px; font-size: .82rem; width: 132px; cursor: pointer; background-color: #fff;"
+                                        onchange="handleStatusChange(this)"
+                                        title="Pilih status penyaluran">
+                                        <option value="" {{ $row->status === '' ? 'selected' : '' }} disabled>-- Pilih Status --</option>
+                                        <option value="Ditabung" {{ $row->status === 'Ditabung' ? 'selected' : '' }}>Ditabung</option>
+                                        <option value="Ditransfer" {{ $row->status === 'Ditransfer' ? 'selected' : '' }}>Ditransfer</option>
+                                        <option value="Didonasikan" {{ $row->status === 'Didonasikan' ? 'selected' : '' }}>Didonasikan</option>
+                                    </select>
+                                </form>
                             @else
                                 <span class="text-muted">-</span>
                             @endif
@@ -209,7 +216,7 @@
                     <label for="transferAtasNamaRekening" class="form-label-custom">Atas Nama <span class="text-danger">*</span></label>
                     <input type="text" class="form-control-custom" id="transferAtasNamaRekening" name="atas_nama_rekening" placeholder="Contoh: Maria Wattarman" maxlength="100" required>
                     <small class="text-muted d-block mt-1" style="font-size: .78rem;">
-                        Setelah ditandai Ditransfer, status periode ini akan dikunci kecuali ada setoran baru.
+                        Data rekening ini disimpan untuk laporan penyaluran dan statusnya tetap bisa diubah kapan saja.
                     </small>
                 </div>
 

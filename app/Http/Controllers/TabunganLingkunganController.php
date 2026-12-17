@@ -106,43 +106,48 @@ class TabunganLingkunganController extends Controller
                 $persenOpsLabel = $this->formatPersen($activePersen) . '%';
             }
 
-            $rowDitransfer = $tbRows->firstWhere('status', 'Ditransfer');
-            $rowAktif = $tbRows->first(fn ($r) => $r->status !== 'Ditransfer');
-
-            $sudahDitransfer = $rowDitransfer ? (float) $rowDitransfer->nominal : 0;
-            $sisaBelumTransfer = max(0, $nominal - $sudahDitransfer);
-
-            // Sync existing Ditabung/Didonasikan row amount with current unpaid remainder
-            if ($rowAktif && in_array($rowAktif->status, ['Ditabung', 'Didonasikan'], true)) {
-                if ($sisaBelumTransfer > 0 && (float) $rowAktif->nominal !== $sisaBelumTransfer) {
-                    DB::table('tabungan_lingkungan')
-                        ->where('id_tabungan', $rowAktif->id_tabungan)
-                        ->update(['nominal' => $sisaBelumTransfer, 'updated_at' => now()]);
-                } elseif ($sisaBelumTransfer <= 0) {
-                    DB::table('tabungan_lingkungan')
-                        ->where('id_tabungan', $rowAktif->id_tabungan)
-                        ->delete();
-                    $rowAktif = null;
-                }
-            }
+            $activeRow = $tbRows->sortByDesc('updated_at')->sortByDesc('id_tabungan')->first();
 
             if ($nominal <= 0) {
+                if ($tbRows->isNotEmpty()) {
+                    DB::table('tabungan_lingkungan')
+                        ->whereIn('id_tabungan', $tbRows->pluck('id_tabungan'))
+                        ->delete();
+                }
                 $status = null;
-                $isLocked = false;
-            } elseif ($sisaBelumTransfer <= 0) {
-                $status = 'Ditransfer';
-                $isLocked = true;
+                $sudahDitransfer = 0.0;
+                $activeRow = null;
             } else {
-                $status = ($rowAktif && in_array($rowAktif->status, ['Ditabung', 'Didonasikan'], true)) ? $rowAktif->status : '';
-                $isLocked = false;
+                if ($activeRow && in_array($activeRow->status, ['Ditabung', 'Ditransfer', 'Didonasikan'], true)) {
+                    $extraIds = $tbRows->where('id_tabungan', '!=', $activeRow->id_tabungan)->pluck('id_tabungan');
+                    if ($extraIds->isNotEmpty()) {
+                        DB::table('tabungan_lingkungan')->whereIn('id_tabungan', $extraIds)->delete();
+                    }
+                    if ((float) $activeRow->nominal !== $nominal) {
+                        DB::table('tabungan_lingkungan')
+                            ->where('id_tabungan', $activeRow->id_tabungan)
+                            ->update(['nominal' => $nominal, 'updated_at' => now()]);
+                    }
+                    $status = $activeRow->status;
+                } else {
+                    $status = '';
+                }
+                $sudahDitransfer = $status === 'Ditransfer' ? $nominal : 0.0;
             }
+
+            $sisaBelumTransfer = $nominal;
+            $isLocked = false;
 
             $saldoTabungan = (float) DB::table('tabungan_lingkungan')
                 ->where('id_lingkungan', $id)
                 ->where('status', 'Ditabung')
                 ->sum('nominal');
 
-            $tfSource = $rowDitransfer ?: $lingk;
+            if ($nominal <= 0) {
+                $status = $saldoTabungan > 0 ? 'Ditabung' : null;
+            }
+
+            $tfSource = ($status === 'Ditransfer' && $activeRow) ? $activeRow : $lingk;
             $rekTransferLines = $this->formatRekeningLines(
                 $tfSource->no_rekening ?? null,
                 $tfSource->bank_rekening ?? null,
@@ -162,6 +167,7 @@ class TabunganLingkunganController extends Controller
                 'liter' => $liter,
                 'nominal_kotor' => $kotor,
                 'nominal' => $nominal,
+                'nominal_aksi' => $nominal > 0 ? $nominal : $saldoTabungan,
                 'persen_ops_label' => $persenOpsLabel,
                 'sudah_ditransfer' => $sudahDitransfer,
                 'sisa_belum_transfer' => $sisaBelumTransfer,
@@ -267,82 +273,74 @@ class TabunganLingkunganController extends Controller
 
         $errorMsg = null;
 
-        DB::transaction(function () use ($idLingkungan, $bulan, $tahun, $totalNominal, $request, $noRekening, $bankRekening, $atasNamaRekening, &$errorMsg) {
-            $rowDitransfer = DB::table('tabungan_lingkungan')
-                ->where('id_lingkungan', $idLingkungan)
-                ->where('bulan', $bulan)
-                ->where('tahun', $tahun)
-                ->where('status', 'Ditransfer')
-                ->first();
+        DB::transaction(function () use ($idLingkungan, $bulan, $tahun, $totalNominal, $request, $isTransfer, $noRekening, $bankRekening, $atasNamaRekening, &$errorMsg) {
+            $rekPayload = [
+                'no_rekening' => $noRekening,
+                'bank_rekening' => $bankRekening,
+                'atas_nama_rekening' => $atasNamaRekening,
+            ];
 
-            $sudahDitransfer = $rowDitransfer ? (float) $rowDitransfer->nominal : 0;
-            $sisa = max(0, $totalNominal - $sudahDitransfer);
+            if ($totalNominal <= 0) {
+                $savedIds = DB::table('tabungan_lingkungan')
+                    ->where('id_lingkungan', $idLingkungan)
+                    ->where('status', 'Ditabung')
+                    ->pluck('id_tabungan');
 
-            if ($sisa <= 0) {
-                $errorMsg = 'Seluruh hasil pada periode ini sudah ditransfer.';
+                if ($savedIds->isEmpty()) {
+                    $errorMsg = 'Belum ada hasil penyaluran maupun saldo tabungan untuk nasabah ini.';
+                    return;
+                }
+
+                DB::table('tabungan_lingkungan')
+                    ->whereIn('id_tabungan', $savedIds)
+                    ->update(array_merge($rekPayload, [
+                        'status' => $request->status,
+                        'updated_at' => now(),
+                    ]));
+
+                if ($isTransfer) {
+                    DB::table('lingkungan')
+                        ->where('id_lingkungan', $idLingkungan)
+                        ->update($rekPayload);
+                }
                 return;
             }
 
-            $rowAktif = DB::table('tabungan_lingkungan')
+            $existingRows = DB::table('tabungan_lingkungan')
                 ->where('id_lingkungan', $idLingkungan)
                 ->where('bulan', $bulan)
                 ->where('tahun', $tahun)
-                ->where('status', '!=', 'Ditransfer')
-                ->first();
+                ->orderByDesc('updated_at')
+                ->orderByDesc('id_tabungan')
+                ->get();
 
-            if ($request->status !== 'Ditransfer') {
-                if ($rowAktif) {
-                    DB::table('tabungan_lingkungan')
-                        ->where('id_tabungan', $rowAktif->id_tabungan)
-                        ->update([
-                            'nominal' => $sisa,
-                            'status' => $request->status,
-                            'updated_at' => now(),
-                        ]);
-                } else {
-                    DB::table('tabungan_lingkungan')->insert([
-                        'id_lingkungan' => $idLingkungan,
-                        'bulan' => $bulan,
-                        'tahun' => $tahun,
-                        'nominal' => $sisa,
+            $primaryRow = $existingRows->first();
+            $extraIds = $existingRows->skip(1)->pluck('id_tabungan');
+            if ($extraIds->isNotEmpty()) {
+                DB::table('tabungan_lingkungan')->whereIn('id_tabungan', $extraIds)->delete();
+            }
+
+            if ($primaryRow) {
+                DB::table('tabungan_lingkungan')
+                    ->where('id_tabungan', $primaryRow->id_tabungan)
+                    ->update(array_merge($rekPayload, [
+                        'nominal' => $totalNominal,
                         'status' => $request->status,
-                        'created_at' => now(),
-                        'updated_at' => now(),
-                    ]);
-                }
-            } else {
-                // Ditransfer: merge unpaid remainder into Ditransfer and remove active Ditabung/Didonasikan row
-                if ($rowAktif) {
-                    DB::table('tabungan_lingkungan')
-                        ->where('id_tabungan', $rowAktif->id_tabungan)
-                        ->delete();
-                }
-
-                $rekPayload = [
-                    'no_rekening' => $noRekening,
-                    'bank_rekening' => $bankRekening,
-                    'atas_nama_rekening' => $atasNamaRekening,
-                ];
-
-                if ($rowDitransfer) {
-                    DB::table('tabungan_lingkungan')
-                        ->where('id_tabungan', $rowDitransfer->id_tabungan)
-                        ->update(array_merge($rekPayload, [
-                            'nominal' => $sudahDitransfer + $sisa,
-                            'updated_at' => now(),
-                        ]));
-                } else {
-                    DB::table('tabungan_lingkungan')->insert(array_merge($rekPayload, [
-                        'id_lingkungan' => $idLingkungan,
-                        'bulan' => $bulan,
-                        'tahun' => $tahun,
-                        'nominal' => $sisa,
-                        'status' => 'Ditransfer',
-                        'created_at' => now(),
                         'updated_at' => now(),
                     ]));
-                }
+            } else {
+                DB::table('tabungan_lingkungan')->insert(array_merge($rekPayload, [
+                    'id_lingkungan' => $idLingkungan,
+                    'bulan' => $bulan,
+                    'tahun' => $tahun,
+                    'nominal' => $totalNominal,
+                    'status' => $request->status,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]));
+            }
 
+            if ($isTransfer) {
                 DB::table('lingkungan')
                     ->where('id_lingkungan', $idLingkungan)
                     ->update($rekPayload);
@@ -403,12 +401,12 @@ class TabunganLingkunganController extends Controller
         foreach ($data['items'] as $i => $row) {
             $statusCell = '-';
             $statusStyle = Xlsx::STYLE_TEXT_CENTER;
-            if ((float) ($row->nominal ?? 0) > 0) {
-                if (!empty($row->is_locked)) {
+            if ((float) ($row->nominal ?? 0) > 0 || (float) ($row->saldo_tabungan ?? 0) > 0) {
+                if (($row->status ?? '') === 'Ditransfer') {
                     $rekLines = $row->rekening_transfer_lines ?? [];
                     $statusCell = !empty($rekLines)
-                        ? "Sudah Ditransfer\n" . implode("\n", $rekLines)
-                        : 'Sudah Ditransfer';
+                        ? "Ditransfer\n" . implode("\n", $rekLines)
+                        : 'Ditransfer';
                     $statusStyle = Xlsx::STYLE_TEXT_WRAP_LEFT;
                 } else {
                     $statusCell = !empty($row->status) ? $row->status : 'Belum Dipilih';
