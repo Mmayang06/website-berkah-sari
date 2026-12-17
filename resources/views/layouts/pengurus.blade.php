@@ -64,7 +64,8 @@
         </div>
     </header>
 
-    <aside class="admin-sidebar" id="adminSidebar">
+    <div class="admin-shell">
+        <aside class="admin-sidebar" id="adminSidebar">
         <div class="sidebar-mobile-header">
             <span class="sidebar-mobile-title">Menu Utama</span>
             <button type="button" class="sidebar-close-btn" id="sidebarClose" aria-label="Tutup menu">
@@ -101,10 +102,11 @@
         </nav>
     </aside>
 
-    <div class="admin-main">
-        <main class="admin-content">
-            @yield('content')
-        </main>
+        <div class="admin-main">
+            <main class="admin-content">
+                @yield('content')
+            </main>
+        </div>
     </div>
 
     <script src="https://code.jquery.com/jquery-3.4.1.min.js"></script>

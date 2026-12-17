@@ -158,20 +158,28 @@
         font-size: 2.2rem;
     }
 
+    .admin-shell {
+        display: flex;
+        align-items: stretch;
+        min-height: calc(100vh - 115px);
+    }
     .admin-sidebar {
-        position: fixed;
-        top: 80px;
-        left: 0;
         width: var(--sidebar-width);
-        height: calc(100vh - 80px);
+        flex: 0 0 var(--sidebar-width);
         background: #ffffff;
         border-right: 1px solid #d4e9d5;
         z-index: 1000;
         display: flex;
         flex-direction: column;
-        transition: .5s;
+        transition: transform .3s ease;
+    }
+    .admin-sidebar .sidebar-nav {
+        position: sticky;
+        top: 80px;
+        max-height: calc(100vh - 80px);
         overflow-y: auto;
         padding-top: 20px;
+        padding-bottom: 20px;
     }
     .nav-section-label {
         font-size: 0.65rem;
@@ -213,8 +221,9 @@
     }
 
     .admin-main {
-        margin-left: var(--sidebar-width);
-        min-height: calc(100vh - 80px);
+        flex: 1 1 auto;
+        min-width: 0;
+        min-height: calc(100vh - 115px);
         display: flex;
         flex-direction: column;
     }
@@ -259,17 +268,30 @@
         cursor: pointer;
     }
     @media (max-width: 991.98px) {
+        .admin-shell {
+            display: block;
+            min-height: calc(100vh - 80px);
+        }
         .admin-sidebar {
+            position: fixed;
             top: 0;
+            left: 0;
             height: 100vh;
             padding-top: 16px;
             z-index: 1052;
+            overflow-y: auto;
             transform: translateX(-100%);
             box-shadow: 4px 0 24px rgba(0, 0, 0, 0.14);
         }
+        .admin-sidebar .sidebar-nav {
+            position: static;
+            max-height: none;
+            overflow-y: visible;
+            padding-top: 0;
+        }
         .admin-sidebar.show { transform: translateX(0); }
         .sidebar-mobile-header { display: flex; }
-        .admin-main { margin-left: 0; }
+        .admin-main { width: 100%; }
     }
 @else
     /* Layout petugas input */
@@ -904,8 +926,12 @@
         .modal {
             display: none !important;
         }
+        .admin-shell {
+            display: block !important;
+            min-height: auto !important;
+        }
         .admin-main {
-            margin-left: 0 !important;
+            width: 100% !important;
             min-height: auto !important;
         }
         .admin-content {
