@@ -49,7 +49,7 @@
     <div class="table-responsive">
         <table class="table-custom" id="tabelUser">
             <thead>
-                <tr class="{{ session('focus_id') == $user->id ? 'spark-row-highlight' : '' }}">
+                <tr>
                     <th style="width:55px;">No</th>
                     <th>User</th>
                     <th>Username</th>
@@ -128,7 +128,7 @@
                     </td>
                 </tr>
                 @empty
-                <tr class="{{ session('focus_id') == $user->id ? 'spark-row-highlight' : '' }}">
+                <tr>
                     <td colspan="6" class="empty-ph">
                         <i class="fas fa-users fa-2x mb-2 d-block opacity-50"></i>
                         Belum ada data user.
