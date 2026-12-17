@@ -31,7 +31,7 @@
     </div>
 </div>
 
-@include('partials.laporan-filter-card', ['showLingkungan' => false])
+@include('partials.laporan-filter-card', ['showLingkungan' => false, 'allowTriwulan' => false])
 
 <div class="table-card-custom">
     <div class="table-header-control">
@@ -61,46 +61,24 @@
     <div class="table-responsive">
         <table class="table-custom" id="tblLaporan">
             <thead>
-                @if($tipe === 'triwulan')
-                    <tr>
-                        <th style="width: 40px;">No</th>
-                        <th>Keterangan Pengeluaran</th>
-                        <th>{{ $namaBulan[0] }} (Rp)</th>
-                        <th>{{ $namaBulan[1] }} (Rp)</th>
-                        <th>{{ $namaBulan[2] }} (Rp)</th>
-                        <th>Jumlah Total</th>
-                    </tr>
-                @else
-                    <tr>
-                        <th style="width: 40px;">No</th>
-                        <th>Tanggal Pengeluaran</th>
-                        <th>Keterangan</th>
-                        <th>Biaya Keluar</th>
-                    </tr>
-                @endif
+                <tr>
+                    <th style="width: 40px;">No</th>
+                    <th>Tanggal Pengeluaran</th>
+                    <th>Keterangan</th>
+                    <th>Biaya Keluar</th>
+                </tr>
             </thead>
             <tbody>
                 @forelse($items as $i => $row)
-                    @if($tipe === 'triwulan')
-                        <tr>
-                            <td>{{ $i + 1 }}</td>
-                            <td class="fw-bold">{{ $row->keterangan }}</td>
-                            <td>Rp {{ number_format($row->bulan_1, 0, ',', '.') }}</td>
-                            <td>Rp {{ number_format($row->bulan_2, 0, ',', '.') }}</td>
-                            <td>Rp {{ number_format($row->bulan_3, 0, ',', '.') }}</td>
-                            <td class="fw-bold text-dark">Rp {{ number_format($row->total_biaya, 0, ',', '.') }}</td>
-                        </tr>
-                    @else
-                        <tr data-item-id="{{ $row->id_biaya }}">
-                            <td>{{ $i + 1 }}</td>
-                            <td>{{ \Carbon\Carbon::parse($row->tanggal_keluar)->format('d/m/Y') }}</td>
-                            <td class="fw-bold">{{ $row->keterangan }}</td>
-                            <td class="fw-bold text-dark">Rp {{ number_format($row->biaya_keluar, 0, ',', '.') }}</td>
-                        </tr>
-                    @endif
+                    <tr data-item-id="{{ $row->id_biaya }}">
+                        <td>{{ $i + 1 }}</td>
+                        <td>{{ \Carbon\Carbon::parse($row->tanggal_keluar)->format('d/m/Y') }}</td>
+                        <td class="fw-bold">{{ $row->keterangan }}</td>
+                        <td class="fw-bold text-dark">Rp {{ number_format($row->biaya_keluar, 0, ',', '.') }}</td>
+                    </tr>
                 @empty
                     <tr>
-                        <td colspan="{{ $tipe === 'triwulan' ? '6' : '4' }}" class="empty-ph">
+                        <td colspan="4" class="empty-ph">
                             <i class="fas fa-inbox d-block mb-2" style="font-size:1.8rem;opacity:.2;color:var(--primary)"></i>
                             Belum ada data pengeluaran operasional untuk periode ini.
                         </td>
@@ -109,20 +87,10 @@
             </tbody>
             @if(count($items) > 0)
             <tfoot style="background: #F8FAF9; font-weight: 700; border-top: 2px solid rgba(15,66,41,0.1);">
-                @if($tipe === 'triwulan')
-                    <tr>
-                        <td colspan="2" class="text-center">TOTAL KESELURUHAN</td>
-                        <td>Rp {{ number_format($items->sum('bulan_1'), 0, ',', '.') }}</td>
-                        <td>Rp {{ number_format($items->sum('bulan_2'), 0, ',', '.') }}</td>
-                        <td>Rp {{ number_format($items->sum('bulan_3'), 0, ',', '.') }}</td>
-                        <td class="text-dark">Rp {{ number_format($totalBiaya, 0, ',', '.') }}</td>
-                    </tr>
-                @else
-                    <tr>
-                        <td colspan="3" class="text-center">TOTAL KESELURUHAN</td>
-                        <td class="text-dark">Rp {{ number_format($totalBiaya, 0, ',', '.') }}</td>
-                    </tr>
-                @endif
+                <tr>
+                    <td colspan="3" class="text-center">TOTAL KESELURUHAN</td>
+                    <td class="text-dark">Rp {{ number_format($totalBiaya, 0, ',', '.') }}</td>
+                </tr>
             </tfoot>
             @endif
         </table>

@@ -46,9 +46,9 @@ class LaporanController extends Controller
         });
     }
 
-    private function getFilterParams(Request $request)
+    private function getFilterParams(Request $request, bool $allowTriwulan = true)
     {
-        $tipe = $request->get('tipe', 'bulan');
+        $tipe = $allowTriwulan ? $request->get('tipe', 'bulan') : 'bulan';
         $tahun = $this->clampYear($request->get('tahun', date('Y')), (int) date('Y'));
         $bulan = $this->clampMonth($request->get('bulan', date('n')), (int) date('n'));
         $triwulan = max(1, min(4, (int) $request->get('triwulan', ceil($bulan / 3))));
@@ -360,7 +360,6 @@ class LaporanController extends Controller
     {
         $this->ensureAppSchema();
         $activePersen = $this->getActivePersenOperasional();
-        $tipe = $params['tipe'];
 
         $penjualanQuery = DB::table('detail_setoran as ds')
             ->join('setoran_sampah as s', 'ds.id_setoran', '=', 's.id_setoran');
@@ -369,34 +368,14 @@ class LaporanController extends Controller
         $opsQuery = DB::table('biaya_operasional');
         $this->applyPeriodFilter($opsQuery, 'tanggal_keluar', $params);
 
-        if ($tipe === 'triwulan') {
-            [$s1, $s2, $s3] = $params['periodSlots'];
+        $items = $opsQuery
+            ->select('id_biaya', 'tanggal_keluar', 'biaya_keluar', 'keterangan')
+            ->orderBy('tanggal_keluar', 'desc')
+            ->orderBy('id_biaya', 'desc')
+            ->get();
 
-            $items = $opsQuery
-                ->select(
-                    'keterangan',
-                    DB::raw("SUM(CASE WHEN YEAR(tanggal_keluar) = {$s1['tahun']} AND MONTH(tanggal_keluar) = {$s1['bulan']} THEN biaya_keluar ELSE 0 END) as bulan_1"),
-                    DB::raw("SUM(CASE WHEN YEAR(tanggal_keluar) = {$s2['tahun']} AND MONTH(tanggal_keluar) = {$s2['bulan']} THEN biaya_keluar ELSE 0 END) as bulan_2"),
-                    DB::raw("SUM(CASE WHEN YEAR(tanggal_keluar) = {$s3['tahun']} AND MONTH(tanggal_keluar) = {$s3['bulan']} THEN biaya_keluar ELSE 0 END) as bulan_3"),
-                    DB::raw('SUM(biaya_keluar) as total_biaya'),
-                    DB::raw('COUNT(*) as total_transaksi')
-                )
-                ->groupBy('keterangan')
-                ->orderBy('keterangan', 'asc')
-                ->get();
-
-            $totalBiaya = $items->sum('total_biaya');
-            $totalTransaksi = $items->sum('total_transaksi');
-        } else {
-            $items = $opsQuery
-                ->select('id_biaya', 'tanggal_keluar', 'biaya_keluar', 'keterangan')
-                ->orderBy('tanggal_keluar', 'desc')
-                ->orderBy('id_biaya', 'desc')
-                ->get();
-
-            $totalBiaya = $items->sum('biaya_keluar');
-            $totalTransaksi = $items->count();
-        }
+        $totalBiaya = $items->sum('biaya_keluar');
+        $totalTransaksi = $items->count();
 
         $aggPenjualan = $penjualanQuery->selectRaw('
             COALESCE(' . $this->sqlPotonganSumExpr('ds.harga_total', 'ds.persen_operasional') . ', 0) as total_potongan,
@@ -464,7 +443,7 @@ class LaporanController extends Controller
 
     public function operasional(Request $request)
     {
-        $params = $this->getFilterParams($request);
+        $params = $this->getFilterParams($request, false);
         $data = $this->getLaporanOperasionalData($params);
         $role = $this->getRole();
 
@@ -718,10 +697,9 @@ class LaporanController extends Controller
 
     public function exportOperasional(Request $request)
     {
-        $params = $this->getFilterParams($request);
+        $params = $this->getFilterParams($request, false);
         $data = $this->getLaporanOperasionalData($params);
-        $isTriwulan = $params['tipe'] === 'triwulan';
-        $colCount = $isTriwulan ? 6 : 4;
+        $colCount = 4;
 
         $rows = [
             [['v' => 'REKAP BIAYA OPERASIONAL SILIH ASIH', 's' => Xlsx::STYLE_TITLE, 'colspan' => $colCount]],
@@ -740,67 +718,31 @@ class LaporanController extends Controller
                 ['v' => (float) $data['sisaOperasional'], 's' => Xlsx::STYLE_INFO_INT],
             ],
             [],
-        ];
-
-        if ($isTriwulan) {
-            $rows[] = [
-                ['v' => 'No', 's' => Xlsx::STYLE_HEADER],
-                ['v' => 'Keterangan Pengeluaran', 's' => Xlsx::STYLE_HEADER],
-                ['v' => $params['namaBulan'][0] . ' (Rp)', 's' => Xlsx::STYLE_HEADER],
-                ['v' => $params['namaBulan'][1] . ' (Rp)', 's' => Xlsx::STYLE_HEADER],
-                ['v' => $params['namaBulan'][2] . ' (Rp)', 's' => Xlsx::STYLE_HEADER],
-                ['v' => 'Jumlah Total (Rp)', 's' => Xlsx::STYLE_HEADER],
-            ];
-            $widths = [6, 36, 18, 18, 18, 20];
-
-            foreach ($data['items'] as $i => $row) {
-                $rows[] = [
-                    ['v' => $i + 1, 's' => Xlsx::STYLE_TEXT_CENTER],
-                    ['v' => $row->keterangan, 's' => Xlsx::STYLE_TEXT_LEFT],
-                    ['v' => (float) $row->bulan_1, 's' => Xlsx::STYLE_INT_RIGHT],
-                    ['v' => (float) $row->bulan_2, 's' => Xlsx::STYLE_INT_RIGHT],
-                    ['v' => (float) $row->bulan_3, 's' => Xlsx::STYLE_INT_RIGHT],
-                    ['v' => (float) $row->total_biaya, 's' => Xlsx::STYLE_INT_BOLD_RIGHT],
-                ];
-            }
-
-            if (count($data['items']) === 0) {
-                $rows[] = [['v' => 'Tidak ada data untuk periode ini', 's' => Xlsx::STYLE_TEXT_CENTER, 'colspan' => 6]];
-            } else {
-                $rows[] = [
-                    ['v' => 'TOTAL', 's' => Xlsx::STYLE_TOTAL_CENTER, 'colspan' => 2],
-                    ['v' => (float) $data['items']->sum('bulan_1'), 's' => Xlsx::STYLE_TOTAL_INT_RIGHT],
-                    ['v' => (float) $data['items']->sum('bulan_2'), 's' => Xlsx::STYLE_TOTAL_INT_RIGHT],
-                    ['v' => (float) $data['items']->sum('bulan_3'), 's' => Xlsx::STYLE_TOTAL_INT_RIGHT],
-                    ['v' => (float) $data['totalBiaya'], 's' => Xlsx::STYLE_TOTAL_INT_RIGHT],
-                ];
-            }
-        } else {
-            $rows[] = [
+            [
                 ['v' => 'No', 's' => Xlsx::STYLE_HEADER],
                 ['v' => 'Tanggal Pengeluaran', 's' => Xlsx::STYLE_HEADER],
                 ['v' => 'Keterangan', 's' => Xlsx::STYLE_HEADER],
                 ['v' => 'Biaya Keluar (Rp)', 's' => Xlsx::STYLE_HEADER],
+            ],
+        ];
+        $widths = [6, 20, 42, 20];
+
+        foreach ($data['items'] as $i => $row) {
+            $rows[] = [
+                ['v' => $i + 1, 's' => Xlsx::STYLE_TEXT_CENTER],
+                ['v' => Carbon::parse($row->tanggal_keluar)->format('d/m/Y'), 's' => Xlsx::STYLE_TEXT_CENTER],
+                ['v' => $row->keterangan, 's' => Xlsx::STYLE_TEXT_LEFT],
+                ['v' => (float) $row->biaya_keluar, 's' => Xlsx::STYLE_INT_RIGHT],
             ];
-            $widths = [6, 20, 42, 20];
+        }
 
-            foreach ($data['items'] as $i => $row) {
-                $rows[] = [
-                    ['v' => $i + 1, 's' => Xlsx::STYLE_TEXT_CENTER],
-                    ['v' => Carbon::parse($row->tanggal_keluar)->format('d/m/Y'), 's' => Xlsx::STYLE_TEXT_CENTER],
-                    ['v' => $row->keterangan, 's' => Xlsx::STYLE_TEXT_LEFT],
-                    ['v' => (float) $row->biaya_keluar, 's' => Xlsx::STYLE_INT_RIGHT],
-                ];
-            }
-
-            if (count($data['items']) === 0) {
-                $rows[] = [['v' => 'Tidak ada data untuk periode ini', 's' => Xlsx::STYLE_TEXT_CENTER, 'colspan' => 4]];
-            } else {
-                $rows[] = [
-                    ['v' => 'TOTAL', 's' => Xlsx::STYLE_TOTAL_CENTER, 'colspan' => 3],
-                    ['v' => (float) $data['totalBiaya'], 's' => Xlsx::STYLE_TOTAL_INT_RIGHT],
-                ];
-            }
+        if (count($data['items']) === 0) {
+            $rows[] = [['v' => 'Tidak ada data untuk periode ini', 's' => Xlsx::STYLE_TEXT_CENTER, 'colspan' => 4]];
+        } else {
+            $rows[] = [
+                ['v' => 'TOTAL', 's' => Xlsx::STYLE_TOTAL_CENTER, 'colspan' => 3],
+                ['v' => (float) $data['totalBiaya'], 's' => Xlsx::STYLE_TOTAL_INT_RIGHT],
+            ];
         }
 
         return $this->downloadXlsx('Laporan_Operasional', $params['labelPeriode'], $rows, $widths, 'Biaya Operasional');
