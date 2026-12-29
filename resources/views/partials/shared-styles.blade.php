@@ -904,11 +904,13 @@
 @if(($roleLayout ?? 'admin') === 'admin')
     /* Cetak laporan */
     @page {
-        size: A5 portrait;
-        margin: 8mm;
+        size: A4 portrait;
+        margin: 10mm;
     }
     @media print {
         body {
+            display: block !important;
+            min-height: auto !important;
             background: #fff !important;
             font-size: 9pt;
             -webkit-print-color-adjust: exact;
@@ -933,6 +935,7 @@
             min-height: auto !important;
         }
         .admin-main {
+            display: block !important;
             width: 100% !important;
             min-height: auto !important;
         }
@@ -956,11 +959,14 @@
             border-radius: 6px !important;
             border: 1px solid #d5dfd5 !important;
             box-shadow: none !important;
+            break-inside: avoid;
+            page-break-inside: avoid;
         }
-        .summary-label { font-size: 0.62rem !important; margin-bottom: 2px !important; }
-        .summary-value { font-size: 0.95rem !important; }
-        .summary-unit { font-size: 0.65rem !important; }
+        .summary-label { font-size: 0.65rem !important; margin-bottom: 2px !important; }
+        .summary-value { font-size: 1rem !important; }
+        .summary-unit { font-size: 0.68rem !important; }
         .table-card-custom {
+            overflow: visible !important;
             border: 1px solid #d5dfd5 !important;
             border-radius: 6px !important;
             box-shadow: none !important;
@@ -969,10 +975,29 @@
             padding: 8px 10px !important;
         }
         .tbl-title { font-size: 0.85rem !important; }
-        .table-responsive { overflow: visible !important; }
-        .table-custom { font-size: 0.75rem !important; }
+        .table-responsive {
+            overflow: visible !important;
+        }
+        .table-custom {
+            width: 100% !important;
+            font-size: 0.72rem !important;
+            border-collapse: collapse !important;
+        }
+        .table-custom thead {
+            display: table-header-group;
+        }
+        .table-custom tfoot {
+            display: table-row-group;
+        }
+        .table-custom tr,
+        .table-custom tbody.nasabah-group {
+            break-inside: avoid;
+            page-break-inside: avoid;
+        }
         .table-custom th, .table-custom td {
-            padding: 6px 8px !important;
+            padding: 5px 6px !important;
+            overflow-wrap: break-word;
+            word-break: break-word;
         }
         .table-custom th {
             white-space: normal !important;
@@ -980,6 +1005,10 @@
         }
         tr.spark-page-hidden {
             display: table-row !important;
+        }
+        tbody.nasabah-group.spark-page-hidden,
+        #tblLaporan tbody.nasabah-group.spark-page-hidden {
+            display: table-row-group !important;
         }
     }
 @endif
